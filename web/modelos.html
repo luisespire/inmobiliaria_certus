@@ -36,6 +36,13 @@
         <div id="tabla-segmentos"><p class="cargando">Cargando segmentos…</p></div>
       </div>
     </section>
+    <section class="seccion tarjeta" id="validacion" style="margin-bottom:24px">
+      <div class="etiqueta">Pipeline de validación</div>
+      <h2>Revisión automática de todos los modelos</h2>
+      <p class="sub" style="margin-bottom:16px">Un solo comando reentrena o carga cada modelo, lo compara contra su línea base y su techo teórico, y falla si algún criterio bloqueante no se cumple.</p>
+      <div id="resumen-validacion"><p class="cargando">Cargando validación…</p></div>
+      <div id="tabla-validacion"></div>
+    </section>
     <div id="tarjetas" class="grid"><p class="cargando">Cargando modelos…</p></div>
     <div id="detalle"></div>
   </main>
@@ -79,8 +86,8 @@
     const VEREDICTO_CORTO = {
       ridge_precio_m2: ["Cumple", "aprobar"],
       boosting_precio: ["Cumple", "aprobar"],
-      logistica_incumplio: ["Aceptable", "revisar"],
-      kmeans_segmentos: ["Diagnóstico", "revisar"],
+      logistica_incumplio: ["Útil como filtro", "revisar"],
+      kmeans_segmentos: ["Descartado", "rechazar"],
     };
 
     function errores(m) {
@@ -618,8 +625,12 @@
       const p = m.metricas.prueba, e = m.metricas.entrenamiento;
       if (m.id === "ridge_precio_m2") return `<b>Cumple y es sólido.</b> El error relativo en prueba es ${pct(p.MAPE_pct, 2)}, y el piso por ruido del mercado es 0.8 %. El modelo ya no puede mejorar mucho sin datos nuevos, y su tendencia es correcta en los 8 distritos.`;
       if (m.id === "boosting_precio") return `<b>Cumple.</b> R² de ${num(p.R2, 3)} y ${pct(m.graficos.errores.dentro_10_pct, 1)} de las predicciones con error menor a 10 %. Hay una diferencia moderada entre entrenamiento (${soles(e.MAE)}) y prueba (${soles(p.MAE)}): es un leve sobreajuste, aceptable para este volumen de datos.`;
-      if (m.id === "logistica_incumplio") return `<b>Aceptable como filtro de riesgo; no decide solo.</b> El AUC de ${num(p.AUC, 2)} está por encima del azar y muy cerca del máximo que permiten estas variables (${num(m.graficos.auc_techo_teorico, 2)}). Los datos de la solicitud no explican todo el incumplimiento, por eso el cotizador pide revisión humana entre 0.25 y 0.50. Lo que sí vale es el ordenamiento: el 10 % más riesgoso incumple ${num(m.graficos.deciles.datos[0].tasa_incumplio / m.graficos.deciles.tasa_base, 1)} veces más que el promedio.`;
-      return `<b>Diagnóstico: no se usa en el cotizador.</b> Silhouette de ${num(p.silhouette, 2)}: los clientes forman un continuo y K-Means solo corta ese continuo en partes, sin grupos naturales. Por eso el segmento del cotizador es una regla de negocio (A, B, C), que sí separa el incumplimiento real.`;
+      if (m.id === "logistica_incumplio") {
+        const cm = m.graficos.matriz_umbral_0_25, marcados = cm.fp + cm.tp, positivos = cm.fn + cm.tp, total = marcados + cm.tn + cm.fn;
+        const captura = cm.tp / positivos * 100, precision = cm.tp / marcados * 100, marcadosPct = marcados / total * 100;
+        return `<b>Útil como filtro de riesgo; el asesor decide.</b> Con el umbral de revisión (25 %) marca ${num(marcadosPct, 0)} de cada 100 solicitudes y detecta ${num(captura, 0)} % de los clientes que de verdad incumplen. De los marcados, ${num(precision, 0)} % incumple, frente a ${num(m.baseline ? (1 - m.baseline.exactitud_prueba) * 100 : 0, 0)} % del promedio: es decir, la revisión concentra los casos riesgosos. El AUC de ${num(p.AUC, 2)} está cerca del máximo que permiten estas variables (${num(m.graficos.auc_techo_teorico, 2)}); lo que queda sin explicar depende de datos que la solicitud no trae.`;
+      }
+      return `<b>Descartado como segmentación; la evidencia está en la página.</b> Probamos de 2 a 8 grupos con silhouette: el mejor es ${num(p.silhouette, 2)}, así que los clientes forman un continuo y cualquier corte es arbitrario. Por eso el cotizador usa una regla de negocio que sí separa el incumplimiento real (A y C tienen tasas distintas y ordenadas).`;
     }
 
     // ---------- detalle ----------
@@ -686,8 +697,28 @@
       }
     }
 
+    async function cargarValidacion() {
+      const resumen = document.getElementById("resumen-validacion");
+      const tabla = document.getElementById("tabla-validacion");
+      try {
+        const r = await fetch("/api/validacion");
+        const V = await r.json();
+        const bloqueantes = V.criterios.filter((c) => c.tipo === "gate");
+        const fallas = bloqueantes.filter((c) => !c.ok).length;
+        resumen.innerHTML = `<p><b>${bloqueantes.length} criterios bloqueantes</b> · <b>${fallas} fallas</b> · revisado el ${V.fecha.replace("T", " ")} · <span class="insignia ${V.aprobado ? "aprobar" : "rechazar"}">${V.aprobado ? "Aprobado" : "No aprobado"}</span></p>`;
+        const filas = V.criterios.map((c) => {
+          const estado = c.ok ? "OK" : (c.tipo === "gate" ? "FALLA" : "INFO");
+          return `<tr><td>${c.modelo}</td><td>${c.criterio}</td><td class="num">${num(c.valor, 3)}</td><td>${estado}</td></tr>`;
+        }).join("");
+        tabla.innerHTML = `<table><tr><th>Modelo</th><th>Criterio</th><th class="num">Valor</th><th>Resultado</th></tr>${filas}</table>`;
+      } catch (e) {
+        resumen.innerHTML = '<p class="nota">Aún no hay reporte de validación en el servidor.</p>';
+      }
+    }
+
     async function cargar() {
       cargarSegmentos();
+      cargarValidacion();
       const cont = document.getElementById("tarjetas");
       try {
         const r = await fetch("/api/modelos");

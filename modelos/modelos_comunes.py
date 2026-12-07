@@ -48,12 +48,14 @@ def asignar_segmento_riesgo(df):
     C (riesgo alto):  carga mayor a 35 % o dos o mas atrasos.
     B (riesgo medio): carga de 25 % a 35 %, o un atraso.
     A (riesgo bajo):  carga hasta 25 % y sin atrasos.
-    Si falta el ingreso (no hay carga), queda como 'Sin datos'.
+    Exige la carga calculada: quien llama debe completar el ingreso antes (ver entrenar).
     """
     carga, atrasos = df["carga"], df["atrasos_2_anios"]
+    if carga.isna().any():
+        raise ValueError("Hay clientes sin carga: completa el ingreso antes de segmentar.")
     alto = (carga > CARGA_ALTA) | (atrasos >= ATRASOS_ALTOS)
     medio = (carga > CARGA_MEDIA) | (atrasos == 1)
-    segmento = np.select([carga.isna(), alto, medio], ["Sin datos", "C", "B"], default="A")
+    segmento = np.select([alto, medio], ["C", "B"], default="A")
     return pd.Series(segmento, index=df.index)
 
 

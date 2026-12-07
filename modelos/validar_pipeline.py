@@ -50,10 +50,10 @@ def validar_ridge():
     piso = g["error_minimo_por_ruido_pct"]
     revisar("Ridge", "Error relativo en prueba <= piso de ruido + 0,5 pp", p["MAPE_pct"],
             lambda v: v <= piso + 0.5)
-    revisar("Ridge", "MAE en prueba menor a 25 % de la linea base", p["MAE"] / base,
+    revisar("Ridge", "MAE en prueba menor a 25 % de la línea base", p["MAE"] / base,
             lambda v: v < 0.25)
     revisar("Ridge", "R2 en prueba >= 0,95", p["R2"], lambda v: v >= 0.95)
-    revisar("Ridge", "Proyeccion a 6 meses: error relativo <= 2 %",
+    revisar("Ridge", "Proyección a 6 meses: error relativo <= 2 %",
             m["metricas"]["prueba_6_meses"]["MAPE_pct"], lambda v: v <= 2.0)
 
 
@@ -61,7 +61,7 @@ def validar_boosting():
     m = leer("boosting_precio")
     e, p = m["metricas"]["entrenamiento"], m["metricas"]["prueba"]
     base = m["baseline"]["MAE_prueba"]
-    revisar("Boosting", "MAE en prueba menor a 25 % de la linea base", p["MAE"] / base,
+    revisar("Boosting", "MAE en prueba menor a 25 % de la línea base", p["MAE"] / base,
             lambda v: v < 0.25)
     revisar("Boosting", "R2 en prueba >= 0,95", p["R2"], lambda v: v >= 0.95)
     revisar("Boosting", "Sobreajuste: MAE de prueba no supera 25 % al de entrenamiento",
@@ -76,27 +76,27 @@ def validar_logistica():
     g = m["graficos"]
     techo = g["auc_techo_teorico"]
     base_ll = m["baseline"]["logloss_prueba"]
-    revisar("Logistica", "AUC en prueba >= techo teorico - 0,02", p["AUC"],
+    revisar("Logistica", "AUC en prueba >= techo teórico - 0,02", p["AUC"],
             lambda v: v >= techo - 0.02)
-    revisar("Logistica", "Log-perdida en prueba menor a la linea base", p["logloss"],
+    revisar("Logistica", "Log-pérdida en prueba menor a la línea base", p["logloss"],
             lambda v: v < base_ll)
     top = g["deciles"]["datos"][0]["tasa_incumplio"] / g["deciles"]["tasa_base"]
-    revisar("Logistica", "El 10 % mas riesgoso incumple >= 2 veces el promedio", top,
+    revisar("Logistica", "El 10 % más riesgoso incumple >= 2 veces el promedio", top,
             lambda v: v >= 2.0)
     cm = g["matriz_umbral_0_25"]
     total = cm["tn"] + cm["fp"] + cm["fn"] + cm["tp"]
-    revisar("Logistica", "La matriz de confusion suma el total de prueba", total,
+    revisar("Logistica", "La matriz de confusión suma el total de prueba", total,
             lambda v: v == m["n_prueba"])
-    revisar("Logistica", "AUC de validacion cruzada: desviacion <= 0,02",
+    revisar("Logistica", "AUC de validación cruzada: desviación <= 0,02",
             m["metricas"]["validacion_cruzada_5"]["AUC_desv"], lambda v: v <= 0.02)
 
 
 def validar_kmeans():
     m = leer("kmeans_segmentos")
     sil = m["metricas"]["prueba"]["silhouette"]
-    revisar("K-Means (diagnostico)", "Silhouette en prueba (informativo)", sil,
+    revisar("K-Means (diagnóstico)", "Silhouette en prueba (informativo)", sil,
             lambda v: True, tipo="info")
-    revisar("K-Means (diagnostico)", "Silhouette bajo 0,25: los clientes no forman grupos naturales",
+    revisar("K-Means (diagnóstico)", "Silhouette bajo 0,25: los clientes no forman grupos naturales",
             sil, lambda v: v < 0.25, tipo="info")
 
 
@@ -105,10 +105,10 @@ def validar_segmentos():
     inc = [x["incumplimiento_pct"] for x in s["segmentos"]]
     revisar("Segmentos de riesgo", "El incumplimiento real sube de A a B a C",
             inc[2] - inc[0], lambda v: inc[0] < inc[1] < inc[2])
-    # Cada cliente queda en A, B, C o "Sin datos" (ingreso faltante): la suma debe ser el total de filas
+    # Todo cliente debe quedar en A, B o C: la suma de los tres grupos es el total de filas
     total = len(pd.read_csv(DATOS / "cotizaciones.csv").dropna(subset=["precio_cierre", "incumplio"]))
-    asignados = sum(x["n_clientes"] for x in s["segmentos"]) + s["sin_datos"]
-    revisar("Segmentos de riesgo", "A + B + C + sin datos suman el total de clientes",
+    asignados = sum(x["n_clientes"] for x in s["segmentos"])
+    revisar("Segmentos de riesgo", "A + B + C suman todos los clientes (sin excepciones)",
             asignados, lambda v: v == total)
 
 

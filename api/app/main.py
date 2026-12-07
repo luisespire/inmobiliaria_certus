@@ -4,6 +4,7 @@ Sirve tambien el sitio (carpeta web/) en la misma direccion.
 Uso local:  uvicorn app.main:app --port 8020   (desde la carpeta api/)
 La clave de Google va en api/.env (GOOGLE_API_KEY=...). Ese archivo no se sube a GitHub.
 """
+import json
 import os
 import uuid
 from collections import defaultdict
@@ -58,6 +59,14 @@ def modelo(id_modelo: str):
     if detalle is None:
         raise HTTPException(status_code=404, detail="Modelo no encontrado")
     return detalle
+
+
+@app.get("/api/validacion")
+def validacion():
+    ruta = servicio.CARPETA_MODELOS / "validacion.json"
+    if not ruta.exists():
+        raise HTTPException(status_code=404, detail="Aun no hay reporte de validacion")
+    return json.loads(ruta.read_text(encoding="utf-8"))
 
 
 @app.get("/api/catalogo")

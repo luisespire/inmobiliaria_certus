@@ -1,5 +1,5 @@
 {
-  "fecha": "2026-12-07T02:44:02",
+  "fecha": "2026-12-07T02:54:08",
   "criterios": [
     {
       "modelo": "Ridge",
@@ -10,7 +10,7 @@
     },
     {
       "modelo": "Ridge",
-      "criterio": "MAE en prueba menor a 25 % de la linea base",
+      "criterio": "MAE en prueba menor a 25 % de la línea base",
       "valor": 0.0561,
       "tipo": "gate",
       "ok": true
@@ -24,14 +24,14 @@
     },
     {
       "modelo": "Ridge",
-      "criterio": "Proyeccion a 6 meses: error relativo <= 2 %",
+      "criterio": "Proyección a 6 meses: error relativo <= 2 %",
       "valor": 1.1592,
       "tipo": "gate",
       "ok": true
     },
     {
       "modelo": "Boosting",
-      "criterio": "MAE en prueba menor a 25 % de la linea base",
+      "criterio": "MAE en prueba menor a 25 % de la línea base",
       "valor": 0.0649,
       "tipo": "gate",
       "ok": true
@@ -59,48 +59,48 @@
     },
     {
       "modelo": "Logistica",
-      "criterio": "AUC en prueba >= techo teorico - 0,02",
+      "criterio": "AUC en prueba >= techo teórico - 0,02",
       "valor": 0.7312,
       "tipo": "gate",
       "ok": true
     },
     {
       "modelo": "Logistica",
-      "criterio": "Log-perdida en prueba menor a la linea base",
+      "criterio": "Log-pérdida en prueba menor a la línea base",
       "valor": 0.4163,
       "tipo": "gate",
       "ok": true
     },
     {
       "modelo": "Logistica",
-      "criterio": "El 10 % mas riesgoso incumple >= 2 veces el promedio",
+      "criterio": "El 10 % más riesgoso incumple >= 2 veces el promedio",
       "valor": 2.731,
       "tipo": "gate",
       "ok": true
     },
     {
       "modelo": "Logistica",
-      "criterio": "La matriz de confusion suma el total de prueba",
+      "criterio": "La matriz de confusión suma el total de prueba",
       "valor": 6000.0,
       "tipo": "gate",
       "ok": true
     },
     {
       "modelo": "Logistica",
-      "criterio": "AUC de validacion cruzada: desviacion <= 0,02",
+      "criterio": "AUC de validación cruzada: desviación <= 0,02",
       "valor": 0.0089,
       "tipo": "gate",
       "ok": true
     },
     {
-      "modelo": "K-Means (diagnostico)",
+      "modelo": "K-Means (diagnóstico)",
       "criterio": "Silhouette en prueba (informativo)",
       "valor": 0.2163,
       "tipo": "info",
       "ok": true
     },
     {
-      "modelo": "K-Means (diagnostico)",
+      "modelo": "K-Means (diagnóstico)",
       "criterio": "Silhouette bajo 0,25: los clientes no forman grupos naturales",
       "valor": 0.2163,
       "tipo": "info",
@@ -109,13 +109,13 @@
     {
       "modelo": "Segmentos de riesgo",
       "criterio": "El incumplimiento real sube de A a B a C",
-      "valor": 21.0,
+      "valor": 20.6,
       "tipo": "gate",
       "ok": true
     },
     {
       "modelo": "Segmentos de riesgo",
-      "criterio": "A + B + C + sin datos suman el total de clientes",
+      "criterio": "A + B + C suman todos los clientes (sin excepciones)",
       "valor": 20000.0,
       "tipo": "gate",
       "ok": true

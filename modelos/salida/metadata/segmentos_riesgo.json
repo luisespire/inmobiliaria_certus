@@ -11,39 +11,42 @@
     "B": "carga > 25 % o atrasos == 1",
     "A": "resto de casos"
   },
-  "sin_datos": 400,
+  "ingreso_completado": {
+    "clientes": 400,
+    "mediana_usada": 13253.0
+  },
   "segmentos": [
     {
       "segmento": "A",
       "nombre": "Riesgo bajo",
       "regla": "Cuota de hasta 25 % del ingreso y sin atrasos",
-      "n_clientes": 3247,
-      "porcentaje_clientes": 16.2,
-      "incumplimiento_pct": 6.5,
-      "carga_media_pct": 20.5,
-      "ingreso_mediano": 21101.0
+      "n_clientes": 3337,
+      "porcentaje_clientes": 16.7,
+      "incumplimiento_pct": 6.7,
+      "carga_media_pct": 20.4,
+      "ingreso_mediano": 20555.0
     },
     {
       "segmento": "B",
       "nombre": "Riesgo medio",
       "regla": "Cuota de mas de 25 % hasta 35 %, o un atraso",
-      "n_clientes": 7701,
-      "porcentaje_clientes": 38.5,
+      "n_clientes": 7803,
+      "porcentaje_clientes": 39.0,
       "incumplimiento_pct": 12.0,
-      "carga_media_pct": 28.5,
-      "ingreso_mediano": 15256.0
+      "carga_media_pct": 28.4,
+      "ingreso_mediano": 15035.0
     },
     {
       "segmento": "C",
       "nombre": "Riesgo alto",
       "regla": "Cuota de mas de 35 %, o dos o mas atrasos",
-      "n_clientes": 8652,
-      "porcentaje_clientes": 43.3,
-      "incumplimiento_pct": 27.5,
-      "carga_media_pct": 43.6,
-      "ingreso_mediano": 10069.0
+      "n_clientes": 8860,
+      "porcentaje_clientes": 44.3,
+      "incumplimiento_pct": 27.3,
+      "carga_media_pct": 43.8,
+      "ingreso_mediano": 10279.0
     }
   ],
-  "nota": "Los segmentos no salen de un algoritmo: la regla se fija con los limites del negocio (25 % y 35 % de cuota sobre ingreso, y los atrasos). Se comprueba que el incumplimiento real sube de A a C.",
-  "fecha_entrenamiento": "2026-12-07T02:33:56"
+  "nota": "Los segmentos no salen de un algoritmo: la regla se fija con los limites del negocio (25 % y 35 % de cuota sobre ingreso, y los atrasos). A los clientes sin ingreso registrado se les completa el ingreso con la mediana. Se comprueba que el incumplimiento real sube de A a C.",
+  "fecha_entrenamiento": "2026-12-07T02:53:48"
 }

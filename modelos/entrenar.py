@@ -451,7 +451,12 @@ def entrenar_segmentos_riesgo(cotizaciones):
     incumplimiento; por eso los segmentos ordenan el riesgo. Se reporta cuanto
     incumplen de verdad para comprobarlo.
     """
-    datos = cotizaciones.assign(segmento=asignar_segmento_riesgo(cotizaciones))
+    # Clientes sin ingreso registrado: se completa con la mediana del ingreso y se recalcula la carga.
+    faltan_ingreso = int(cotizaciones["ingreso_mensual"].isna().sum())
+    mediana_ingreso = float(cotizaciones["ingreso_mensual"].median())
+    completo = agregar_derivadas(
+        cotizaciones.assign(ingreso_mensual=cotizaciones["ingreso_mensual"].fillna(mediana_ingreso)))
+    datos = completo.assign(segmento=asignar_segmento_riesgo(completo))
     total = len(datos)
     segmentos = []
     for s in ["A", "B", "C"]:
@@ -471,10 +476,11 @@ def entrenar_segmentos_riesgo(cotizaciones):
         "variables": ["carga", "atrasos_2_anios"],
         "reglas": {"C": "carga > 35 % o atrasos >= 2", "B": "carga > 25 % o atrasos == 1",
                    "A": "resto de casos"},
-        "sin_datos": int(datos["segmento"].eq("Sin datos").sum()),
+        "ingreso_completado": {"clientes": faltan_ingreso, "mediana_usada": round(mediana_ingreso, 0)},
         "segmentos": segmentos,
         "nota": "Los segmentos no salen de un algoritmo: la regla se fija con los limites del "
-                "negocio (25 % y 35 % de cuota sobre ingreso, y los atrasos). Se comprueba que el "
+                "negocio (25 % y 35 % de cuota sobre ingreso, y los atrasos). A los clientes sin "
+                "ingreso registrado se les completa el ingreso con la mediana. Se comprueba que el "
                 "incumplimiento real sube de A a C.",
         "fecha_entrenamiento": datetime.now().isoformat(timespec="seconds"),
     }
