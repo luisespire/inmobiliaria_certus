@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inmobiliaria Certus · Modelos</title>
   <link rel="stylesheet" href="estilos.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 </head>
 <body>
   <header class="barra">
@@ -27,15 +26,6 @@
   </section>
 
   <main>
-    <section class="seccion tarjeta" id="segmentos-riesgo" style="margin-bottom:24px">
-      <div class="etiqueta">Segmento del cotizador</div>
-      <h2>Segmentos de riesgo por regla de negocio</h2>
-      <p class="sub" style="margin-bottom:16px">El cotizador asigna A, B o C con dos datos: cuota sobre ingreso y atrasos. No es un modelo que aprende: es una regla con los límites del negocio. Comprobamos que el incumplimiento real sube de A a C.</p>
-      <div class="grid-2">
-        <div><div class="grafico"><canvas id="g-segmentos"></canvas></div></div>
-        <div id="tabla-segmentos"><p class="cargando">Cargando segmentos…</p></div>
-      </div>
-    </section>
     <section class="seccion tarjeta" id="validacion" style="margin-bottom:24px">
       <div class="etiqueta">Pipeline de validación</div>
       <h2>Revisión automática de todos los modelos</h2>
@@ -53,36 +43,10 @@
   </footer>
 
   <script>
-    // ---------- formatos y colores ----------
     const soles = (n) => "S/ " + Number(n).toLocaleString("es-PE", { maximumFractionDigits: 0 });
     const num = (n, d = 4) => (n === undefined || n === null) ? "—" : Number(n).toLocaleString("es-PE", { maximumFractionDigits: d, minimumFractionDigits: 0 });
     const pct = (n, d = 1) => num(n, d) + " %";
-    const COLORES = ["#14213d", "#b8862a", "#2f855a", "#9f3a38", "#6b5b95", "#2b6cb0", "#a0522d", "#5f6b7a"];
-    const NOMBRE_MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-    const etiquetaMes = (m) => NOMBRE_MES[m % 12] + " " + String(2024 + Math.floor(m / 12)).slice(2);
-    const NOMBRE_VARIABLE = {
-      m2: "Superficie (m²)", distrito: "Distrito", antiguedad_inmueble: "Antigüedad del inmueble",
-      mes_index: "Mes de la venta", cochera: "Cochera", habitaciones: "Habitaciones", piso: "Piso",
-      banos: "Baños", ingreso_mensual: "Ingreso mensual", deudas_mensuales: "Deudas mensuales",
-      antiguedad_laboral: "Antigüedad laboral", atrasos_2_anios: "Atrasos (últimos 2 años)",
-      plazo_anios: "Plazo (años)", cuota_mensual: "Cuota mensual", carga: "Cuota / ingreso",
-      ratio_deuda: "Deudas / ingreso",
-    };
-    let graficos = [];
 
-    if (typeof Chart !== "undefined") {
-      Chart.defaults.font.family = "Segoe UI, system-ui, Arial, sans-serif";
-      Chart.defaults.font.size = 13;
-      Chart.defaults.color = "#334155";
-      Chart.defaults.borderColor = "#e4dccb";
-      Chart.defaults.plugins.legend.position = "bottom";
-      Chart.defaults.plugins.legend.labels.boxWidth = 14;
-      Chart.defaults.plugins.legend.labels.filter = (item) => item.text !== "";
-    }
-
-    // ---------- tarjetas ----------
-
-    // veredicto del revisor, visible en la tarjeta (el detalle explica por que)
     const VEREDICTO_CORTO = {
       ridge_precio_m2: ["Cumple", "aprobar"],
       boosting_precio: ["Cumple", "aprobar"],
@@ -90,12 +54,55 @@
       arbol_decision_incumplio: ["Aceptable como reglas", "revisar"],
     };
 
+    // Figuras generadas con matplotlib (modelos/graficos.py). Cada una: archivo, titulo y lectura.
+    const FIGURAS = {
+      ridge_precio_m2: [
+        ["ridge_series.png", "Precio real contra modelo, distrito por distrito",
+         "Cada panel es un distrito. Los puntos son el precio real por m²; la línea dorada es el modelo; la línea verde punteada es la proyección hacia adelante. A la derecha de la línea vertical está la prueba, que el modelo no vio al entrenar."],
+        ["ridge_error.png", "Error por distrito en la prueba",
+         "Barras: error relativo medio por distrito. La línea roja es el piso de error que deja el propio ruido del mercado simulado."],
+      ],
+      boosting_precio: [
+        ["boosting_dispersion.png", "Precio estimado contra precio real",
+         "Cada punto es un inmueble de la prueba. Cuanto más cerca de la línea dorada, mejor. Los puntos se reparten a ambos lados de la línea, sin un sesgo claro."],
+        ["boosting_errores.png", "Distribución del error porcentual",
+         "Cuántos inmuebles caen en cada rango de error. Las barras verdes son las predicciones con error menor a 10 %."],
+        ["boosting_importancia.png", "Qué variables pesan más",
+         "Cuánto sube el error si desordenamos cada variable. La superficie y el distrito son las que más pesan en el precio."],
+      ],
+      logistica_incumplio: [
+        ["logistica_matriz.png", "Matriz de confusión con el umbral de revisión",
+         "Cada celda cuenta solicitudes de prueba. Las falsas alarmas son clientes que pagaban y fueron marcados para revisión."],
+        ["logistica_roc.png", "Curva ROC",
+         "Cuanto más se acerca la curva a la esquina superior izquierda, mejor separa a quien incumple de quien paga. La diagonal es el azar."],
+        ["logistica_deciles.png", "Incumplimiento por grupo de riesgo",
+         "Ordenamos las solicitudes de prueba de más a menos riesgosas y las dividimos en 10 grupos. La primera barra debe ser la más alta."],
+        ["logistica_umbrales.png", "Qué pasa con cada umbral",
+         "Si el umbral baja, se detectan más incumplidores, pero se marcan más solicitudes. La línea roja es el umbral del cotizador."],
+        ["logistica_coeficientes.png", "Qué factores suben o bajan el riesgo",
+         "Coeficientes con las variables estandarizadas. Rojo: sube el riesgo. Verde: lo baja."],
+      ],
+      arbol_decision_incumplio: [
+        ["arbol_estructura.png", "Reglas del árbol",
+         "Cada nodo es una pregunta sobre el cliente. Se sigue de arriba hacia abajo: si la respuesta es sí, se va a la izquierda. Las hojas indican cuántos clientes caen ahí y si la mayoría paga o incumple."],
+        ["arbol_matriz.png", "Matriz de confusión con el umbral de revisión",
+         "Cada celda cuenta solicitudes de prueba, igual que en la logística."],
+        ["arbol_roc.png", "Curva ROC",
+         "El árbol separa menos que la logística: su curva queda más cerca de la diagonal."],
+        ["arbol_deciles.png", "Incumplimiento por grupo de riesgo",
+         "El grupo más riesgoso del árbol incumple más que el promedio, como en la logística."],
+        ["arbol_umbrales.png", "Qué pasa con cada umbral",
+         "Mismo análisis que en la logística, con las probabilidades de las hojas del árbol."],
+        ["arbol_importancia.png", "Qué variables usa el árbol",
+         "La carga (cuota sobre ingreso) es la variable que más decide; la antigüedad laboral le sigue."],
+      ],
+    };
+
     function errores(m) {
       const e = m.metricas.entrenamiento, p = m.metricas.prueba;
       if (m.id === "ridge_precio_m2") return [num(e.MAE, 1) + " S/ por m²", num(p.MAE, 1) + " S/ por m²", "Error medio (MAE)"];
       if (m.id === "boosting_precio") return [soles(e.MAE), soles(p.MAE), "Error medio (MAE)"];
-      if (m.id === "logistica_incumplio" || m.id === "arbol_decision_incumplio") return [num(e.logloss, 3), num(p.logloss, 3), "Log-pérdida (error; menor es mejor)"];
-      return [soles(e.MAE), soles(p.MAE), "Error medio (MAE)"];
+      return [num(e.logloss, 3), num(p.logloss, 3), "Log-pérdida (error; menor es mejor)"];
     }
 
     function tarjetaModelo(m) {
@@ -140,8 +147,6 @@
       });
     }
 
-    // ---------- tablas ----------
-
     function filaMetricas(nombre, entrena, prueba, cv) {
       return `<tr><td>${nombre}</td><td class="num">${entrena}</td><td class="num">${prueba}</td><td class="num">${cv}</td></tr>`;
     }
@@ -159,7 +164,7 @@
       </table>`;
       if (m.metricas.prueba_6_meses) {
         const s = m.metricas.prueba_6_meses;
-        html += `<p class="nota">Primeros 6 meses de la prueba (proyección): MAE ${num(s.MAE, 1)}, error relativo ${pct(s.MAPE_pct, 2)}.</p>`;
+        html += `<p class="nota">Proyección a 6 meses (prueba): MAE ${num(s.MAE, 1)}, error relativo ${pct(s.MAPE_pct, 2)}.</p>`;
       }
       if (m.baseline) {
         html += `<p class="nota">Línea base (${m.baseline.descripcion}): MAE de prueba ${num(m.baseline.MAE_prueba, 1)}. El modelo reduce ese error en ${pct((1 - p.MAE / m.baseline.MAE_prueba) * 100, 0)}.</p>`;
@@ -169,7 +174,7 @@
 
     function tablaClasificacion(m) {
       const e = m.metricas.entrenamiento, p = m.metricas.prueba, c = m.metricas.validacion_cruzada_5 || {};
-      const filas = [["AUC (1 = perfecto; 0.5 = azar)", "AUC"], ["Log-pérdida (error; menor es mejor)", "logloss"],
+      const filas = [["AUC (1 = perfecto; 0,5 = azar)", "AUC"], ["Log-pérdida (error; menor es mejor)", "logloss"],
                      ["Exactitud", "exactitud"], ["Precisión", "precision"],
                      ["Recall (incumplidores detectados)", "recall"], ["F1", "F1"], ["Brier (calibración)", "Brier"]];
       let html = `<table><tr><th>Métrica</th><th class="num">Entrenamiento</th><th class="num">Prueba</th><th class="num">Validación cruzada (5)</th></tr>`;
@@ -203,428 +208,42 @@
       </table>`;
     }
 
-    // ---------- bloques de cada grafico ----------
-
-    function bloque(titulo, lectura, cuerpo, clase = "") {
-      return `<div class="grafico-caja ${clase}"><h3>${titulo}</h3><p class="lectura">${lectura}</p>${cuerpo}</div>`;
-    }
-
-    function lienzo(id, altura = 360) {
-      return `<div class="grafico" style="height:${altura}px"><canvas id="${id}"></canvas></div>`;
-    }
-
-    // linea vertical con texto, para marcar un corte (en indice de categoria o en valor de eje lineal)
-    function lineaVertical(posicion, texto) {
-      return {
-        id: "linea-vertical-" + String(posicion).replace(".", "_"),
-        afterDraw(chart) {
-          const x = chart.scales.x.getPixelForValue(posicion), { top, bottom } = chart.chartArea, ctx = chart.ctx;
-          ctx.save();
-          ctx.strokeStyle = "#b8862a"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
-          ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
-          ctx.fillStyle = "#14213d"; ctx.font = "600 13px Segoe UI, Arial, sans-serif";
-          ctx.fillText(texto, x + 6, top + 14);
-          ctx.restore();
-        },
-      };
-    }
-
-    function destruirGraficos() {
-      graficos.splice(0).forEach((c) => c.destroy());
-    }
-
-    function nuevoGrafico(id, config) {
-      const canvas = document.getElementById(id);
-      if (canvas) graficos.push(new Chart(canvas, config));
-    }
-
-    // ---------- Ridge ----------
-
-    function htmlRidge(m) {
-      const e = m.graficos.error_por_distrito;
-      const peor = e.distritos[e.error_pct.indexOf(Math.max(...e.error_pct))];
-      const opciones = m.graficos.series.distritos ? Object.keys(m.graficos.series.distritos)
-        .map((d) => `<option value="${d}">${d}</option>`).join("") : "";
-      return `
-        ${bloque("Precio por m² real vs. modelo, distrito por distrito",
-          `Elige un distrito. Los puntos son precios reales (grises: entrenamiento; azules: prueba). La línea dorada es lo que estima el modelo. A la derecha de la línea vertical empieza la prueba. La línea punteada es la proyección de 6 meses, donde no hay datos reales: usa el modelo reentrenado con los 36 meses.`,
-          `<label style="max-width:320px">Distrito<select id="sel-distrito">${opciones}</select></label>
-           <p id="titular-distrito" style="font-weight:600;color:var(--azul);margin:0 0 6px"></p>
-           ${lienzo("g-serie", 400)}`, "ancho")}
-        <div class="grid-2" style="margin-top:18px">
-          ${bloque("Error relativo en prueba: todos los distritos",
-            `Cada barra es el error medio de un distrito en los 10 meses de prueba. La línea dorada marca el error mínimo que cabe esperar: el ruido mensual del mercado (1 %) hace que nadie pueda predecir mejor que unos 0.8 %.`,
-            lienzo("g-error", 340))}
-          ${bloque("Qué tan lejos está el modelo de lo mejor posible",
-            `Comparamos el error del modelo con el piso que impone el ruido del mercado. Un modelo cercano al piso ya no puede mejorar sin datos nuevos.`,
-            `<table style="margin-top:6px">
-               <tr><th>Medida</th><th class="num">Valor</th></tr>
-               <tr><td>Error relativo en entrenamiento</td><td class="num">${pct(m.metricas.entrenamiento.MAPE_pct, 2)}</td></tr>
-               <tr><td>Error relativo en prueba</td><td class="num">${pct(m.metricas.prueba.MAPE_pct, 2)}</td></tr>
-               <tr><td>Peor distrito en prueba</td><td class="num">${peor}: ${pct(Math.max(...e.error_pct), 2)}</td></tr>
-               <tr><td>Piso por ruido del mercado</td><td class="num">${pct(m.graficos.error_minimo_por_ruido_pct, 2)}</td></tr>
-             </table>`)}
-        </div>`;
-    }
-
-    function dibujarRidge(m) {
-      const S = m.graficos.series;
-      const E = m.graficos.error_por_distrito;
-      const actualizar = (d) => {
-        destruirGraficos();
-        const datos = S.distritos[d];
-        const serie = (arr, filtro) => arr.map((v, i) => (filtro(i) ? v : null));
-        const err = E.error_pct[E.distritos.indexOf(d)];
-        document.getElementById("titular-distrito").textContent =
-          `${d}: error relativo medio en prueba de ${pct(err, 2)}`;
-        nuevoGrafico("g-serie", {
-          type: "line",
-          data: {
-            labels: S.meses.map(etiquetaMes),
-            datasets: [
-              { label: "Real (entrenamiento)", data: serie(datos.real, (i) => i < S.corte),
-                showLine: false, pointRadius: 3, pointBackgroundColor: "#94a3b8", borderColor: "#94a3b8" },
-              { label: "Real (prueba)", data: serie(datos.real, (i) => i >= S.corte && i < S.meses_datos),
-                showLine: false, pointRadius: 4, pointBackgroundColor: "#14213d", borderColor: "#14213d" },
-              { label: "Modelo", data: serie(datos.modelo, (i) => i < S.meses_datos),
-                borderColor: "#b8862a", borderWidth: 2.5, pointRadius: 0, tension: 0.2 },
-              { label: "Proyección de 6 meses (sin datos reales)", data: serie(datos.proyeccion, (i) => i >= S.meses_datos - 1),
-                borderColor: "#b8862a", borderDash: [7, 5], borderWidth: 2.5, pointRadius: 0, tension: 0.2 },
-            ],
-          },
-          options: {
-            maintainAspectRatio: false,
-            interaction: { mode: "index", intersect: false },
-            scales: {
-              x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 14 }, title: { display: true, text: "Mes" } },
-              y: { title: { display: true, text: "Soles por m²" }, ticks: { callback: (v) => num(v, 0) } },
-            },
-          },
-          plugins: [lineaVertical(S.corte, "prueba →")],
-        });
-      };
-      const select = document.getElementById("sel-distrito");
-      select.addEventListener("change", () => actualizar(select.value));
-      actualizar(select.value);
-
-      nuevoGrafico("g-error", {
-        type: "bar",
-        data: {
-          labels: E.distritos,
-          datasets: [
-            { label: "Error relativo medio en prueba (%)", data: E.error_pct,
-              backgroundColor: "#14213d", borderRadius: 4 },
-            { label: "Piso por ruido del mercado (0.8 %)", type: "line", data: E.distritos.map(() => m.graficos.error_minimo_por_ruido_pct),
-              borderColor: "#b8862a", borderDash: [7, 5], borderWidth: 2.5, pointRadius: 0 },
-          ],
-        },
-        options: {
-          maintainAspectRatio: false,
-          scales: { x: { ticks: { maxRotation: 0, autoSkip: false } }, y: { beginAtZero: true, title: { display: true, text: "Error relativo (%)" },
-                         ticks: { callback: (v) => num(v, 1) + " %" } } },
-        },
-      });
-    }
-
-    // ---------- Boosting ----------
-
-    function htmlBoosting(m) {
-      const p = m.metricas.prueba;
-      return `
-        <div style="margin-bottom:18px">
-          ${bloque("Precio real vs. predicho: casi todos los puntos caen sobre la línea ideal",
-            `Cada punto es un inmueble de prueba. Si cae sobre la línea dorada, el precio predicho coincide con el real. Las líneas grises marcan un error de ±10 %.`,
-            lienzo("g-dispersion", 400), "ancho")}
-        </div>
-        <div class="grid-2">
-          ${bloque(`${pct(m.graficos.errores.dentro_10_pct, 1)} de los precios predichos tiene un error menor a 10 %`,
-            `Cada barra cuenta inmuebles según su error porcentual (predicho menos real). Las barras azules están dentro de ±10 %. Lo ideal es una campana centrada en 0.`,
-            lienzo("g-errores", 340))}
-          ${bloque("Qué variables pesan más en el precio",
-            `Medimos cuánto sube el error si desordenamos al azar una variable: si sube mucho, el modelo depende de ella. La superficie y el distrito explican la mayor parte del precio.`,
-            lienzo("g-importancia", 340))}
-        </div>
-        <p class="nota">Error medio de prueba: ${soles(p.MAE)} (${pct(p.MAPE_pct, 2)} del precio). R² = ${num(p.R2, 3)}.</p>`;
-    }
-
-    function dibujarBoosting(m) {
-      const D = m.graficos.dispersion;
-      const todos = [...D.real, ...D.predicho];
-      const min = Math.min(...todos), max = Math.max(...todos);
-      const recta = (factor) => [{ x: min, y: min * factor }, { x: max, y: max * factor }];
-      nuevoGrafico("g-dispersion", {
-        type: "scatter",
-        data: { datasets: [
-          { label: "Inmueble de prueba", data: D.real.map((x, i) => ({ x, y: D.predicho[i] })),
-            backgroundColor: "rgba(20,33,61,.45)", borderColor: "transparent", pointRadius: 3.5 },
-          { label: "Predicción perfecta", type: "line", data: recta(1), showLine: true, pointRadius: 0,
-            borderColor: "#b8862a", borderWidth: 2 },
-          { label: "±10 %", type: "line", data: recta(1.1), showLine: true, pointRadius: 0,
-            borderColor: "#94a3b8", borderDash: [5, 4], borderWidth: 1.5 },
-          { label: "", type: "line", data: recta(0.9), showLine: true, pointRadius: 0,
-            borderColor: "#94a3b8", borderDash: [5, 4], borderWidth: 1.5 },
-        ] },
-        options: { maintainAspectRatio: false, scales: {
-          x: { title: { display: true, text: "Precio real de cierre" }, ticks: { maxRotation: 0, maxTicksLimit: 8, callback: (v) => "S/ " + Math.round(v / 1000) + " mil" } },
-          y: { title: { display: true, text: "Precio predicho" }, ticks: { maxTicksLimit: 8, callback: (v) => "S/ " + Math.round(v / 1000) + " mil" } },
-        } },
-      });
-
-      const E = m.graficos.errores;
-      nuevoGrafico("g-errores", {
-        type: "bar",
-        data: {
-          labels: E.inicios.map((i) => (i < 0 ? "−" : "") + Math.abs(i) + " %"),
-          datasets: [{ label: "Inmuebles de prueba", data: E.conteo, borderRadius: 2,
-            backgroundColor: E.inicios.map((i) => (i >= -10 && i < 10 ? "#14213d" : "#cbd5e1")) }],
-        },
-        options: {
-          maintainAspectRatio: false, plugins: { legend: { display: false } },
-          scales: {
-            x: { title: { display: true, text: "Error porcentual (predicho − real)" },
-                 ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 9 } },
-            y: { title: { display: true, text: "Número de inmuebles" } },
-          },
-          barPercentage: 1, categoryPercentage: 1,
-        },
-      });
-
-      const I = m.graficos.importancia;
-      nuevoGrafico("g-importancia", {
-        type: "bar",
-        data: {
-          labels: I.variables.map((v) => NOMBRE_VARIABLE[v] || v),
-          datasets: [{ label: "Aumento del error (soles)", data: I.aumento_error_soles, backgroundColor: "#b8862a", borderRadius: 3 }],
-        },
-        options: {
-          indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } },
-          scales: { x: { title: { display: true, text: "Aumento del error medio si la variable se desordena (soles)" },
-                         ticks: { callback: (v) => soles(v) } } },
-        },
-      });
-    }
-
-    // ---------- Logistica ----------
-
-    function htmlLogistica(m) {
-      const g = m.graficos, e = m.metricas.entrenamiento, p = m.metricas.prueba;
-      const tm = g.matriz_umbral_0_25;
-      const positivos = tm.fn + tm.tp;
-      const deteccion = (tm.tp / positivos) * 100;
-      const dec = g.deciles.datos;
-      const veces = dec[0].tasa_incumplio / g.deciles.tasa_base;
-      return `
-        <div class="grid-2">
-          ${bloque(`El 10 % más riesgoso incumple ${num(veces, 1)} veces más que el promedio`,
-            `Ordenamos las solicitudes de prueba de mayor a menor riesgo y las dividimos en 10 grupos de igual tamaño. Si el modelo sirve, la primera barra debe ser la más alta. La línea dorada es el incumplimiento promedio (${pct(g.deciles.tasa_base * 100, 1)}).`,
-            lienzo("g-deciles"))}
-          ${bloque(`Con el umbral 0.25 se detecta el ${pct(deteccion, 0)} de los incumplidores`,
-            `Eje horizontal: el umbral a partir del cual el cotizador pide revisión. Si baja, se detectan más incumplidores, pero también se marcan más solicitudes que pagarían. La línea vertical es el umbral elegido.`,
-            lienzo("g-umbral"))}
-        </div>
-        <div class="grid-2" style="margin-top:18px">
-          ${bloque("Matriz de confusión con umbral 0.25",
-            `Cada celda cuenta solicitudes de prueba. Verde: el modelo acertó. Rojo: se equivocó. Las falsas alarmas son clientes que pagaban y fueron marcados para revisión.`,
-            `<div class="matriz">
-               <div></div><div class="encabezado">Predijo: pagará</div><div class="encabezado">Predijo: incumplirá</div>
-               <div class="encabezado">Real: pagó</div>
-                 <div class="celda acierto"><div class="cifra">${num(tm.tn, 0)}</div>acierto</div>
-                 <div class="celda error"><div class="cifra">${num(tm.fp, 0)}</div>falsa alarma</div>
-               <div class="encabezado">Real: incumplió</div>
-                 <div class="celda error"><div class="cifra">${num(tm.fn, 0)}</div>no detectado</div>
-                 <div class="celda acierto"><div class="cifra">${num(tm.tp, 0)}</div>detectado</div>
-             </div>
-             <p class="nota" style="margin-top:14px">De ${num(tm.tn + tm.fp + tm.fn + tm.tp, 0)} solicitudes de prueba, el modelo detecta ${num(tm.tp, 0)} de los ${num(positivos, 0)} incumplidores y marca ${num(tm.fp, 0)} clientes que sí pagaban.</p>`)}
-          ${bloque(`AUC ${num(p.AUC, 2)}: mejor que el azar (0.50) y cerca del máximo posible (${num(g.auc_techo_teorico, 2)})`,
-            `Cuanto más se acerque la curva a la esquina superior izquierda, mejor separa a los que incumplen de los que pagan. La diagonal es el azar.`,
-            lienzo("g-roc"))}
-        </div>
-        ${m.coeficientes_estandarizados ? `<div style="margin-top:18px">
-          ${bloque("Qué factores suben o bajan el riesgo",
-            `Coeficientes con las variables estandarizadas, así que son comparables entre sí. Rojo: sube el riesgo. Verde: lo baja. Cuanto más largo el trazo, más pesa el factor.`,
-            lienzo("g-coeficientes", 320), "ancho")}
-        </div>` : ""}
-        <p class="nota">Umbral del cotizador: 0.25. Con 0.5 el modelo detecta muy pocos incumplidores (${pct(g.umbrales.valores.find((u) => u.umbral === 0.5).detectados_pct, 0)}), por eso el cotizador usa un umbral menor. Entrenamiento y prueba tienen AUC ${num(e.AUC, 3)} y ${num(p.AUC, 3)}: no hay sobreajuste relevante. El máximo posible (${num(g.auc_techo_teorico, 2)}) se calcula con la regla con que se simularon los datos, sin el azar final: ningún modelo con estas variables debería superarlo de forma sostenida.</p>`;
-    }
-
-    function dibujarLogistica(m) {
-      const g = m.graficos;
-      const dec = g.deciles.datos;
-      nuevoGrafico("g-deciles", {
-        type: "bar",
-        data: {
-          labels: dec.map((d) => String(d.decil)),
-          datasets: [
-            { label: "Incumplimiento real en el grupo (%)", data: dec.map((d) => d.tasa_incumplio * 100),
-              backgroundColor: dec.map((d, i) => `rgba(159,58,56,${(0.95 - i * 0.085).toFixed(2)})`), borderRadius: 3 },
-            { label: "Promedio general", type: "line", data: dec.map(() => g.deciles.tasa_base * 100),
-              borderColor: "#b8862a", borderDash: [7, 5], borderWidth: 2.5, pointRadius: 0 },
-          ],
-        },
-        options: { maintainAspectRatio: false, scales: {
-          x: { title: { display: true, text: "Grupo de riesgo (1 = el más riesgoso; 10 = el menos riesgoso)" }, ticks: { maxRotation: 0 } },
-          y: { beginAtZero: true, title: { display: true, text: "Incumplimiento real (%)" }, ticks: { callback: (v) => v + " %" } },
-        } },
-      });
-
-      const U = g.umbrales.valores;
-      const indiceElegido = U.findIndex((u) => u.umbral === g.umbrales.elegido);
-      const elegido = U[indiceElegido];
-      nuevoGrafico("g-umbral", {
-        type: "line",
-        data: {
-          // etiqueta solo en multiplos de 0.05; los puntos intermedios quedan sin texto
-          labels: U.map((u) => (Math.abs(u.umbral * 20 - Math.round(u.umbral * 20)) < 1e-6 ? num(u.umbral, 2) : "")),
-          datasets: [
-            { label: "Incumplidores detectados (%)", data: U.map((u) => u.detectados_pct), borderColor: "#14213d", backgroundColor: "#14213d", borderWidth: 2.5, pointRadius: 2, tension: 0.25 },
-            { label: "Precisión: de los marcados, cuántos sí incumplen (%)", data: U.map((u) => u.precision_pct), borderColor: "#b8862a", backgroundColor: "#b8862a", borderWidth: 2.5, pointRadius: 2, tension: 0.25 },
-            { label: "Solicitudes marcadas para revisión (%)", data: U.map((u) => u.marcados_pct), borderColor: "#94a3b8", borderDash: [6, 4], borderWidth: 2, pointRadius: 0, tension: 0.25 },
-          ],
-        },
-        options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, scales: {
-          x: { title: { display: true, text: "Umbral de probabilidad" }, ticks: { autoSkip: false, maxRotation: 0 } },
-          y: { min: 0, max: 100, title: { display: true, text: "Porcentaje (%)" }, ticks: { callback: (v) => v + " %" } },
-        } },
-        plugins: [lineaVertical(indiceElegido, `Umbral 0.25: marca ${num(elegido.marcados_pct, 0)} %`)],
-      });
-
-      const R = g.roc;
-      nuevoGrafico("g-roc", {
-        type: "scatter",
-        data: { datasets: [
-          { label: "Modelo", data: R.fpr.map((x, i) => ({ x, y: R.tpr[i] })), showLine: true, pointRadius: 0, borderColor: "#14213d", borderWidth: 2.5 },
-          { label: "Azar", data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], showLine: true, pointRadius: 0, borderColor: "#94a3b8", borderDash: [6, 4] },
-          { label: "Umbral 0.25", data: [{ x: R.umbral.fpr, y: R.umbral.tpr }], pointRadius: 8, backgroundColor: "#b8862a", borderColor: "#b8862a" },
-        ] },
-        options: { maintainAspectRatio: false, scales: {
-          x: { min: 0, max: 1, title: { display: true, text: "Falsas alarmas (tasa)" } },
-          y: { min: 0, max: 1, title: { display: true, text: "Incumplidores detectados (tasa)" } },
-        } },
-      });
-
-      if (m.coeficientes_estandarizados) {
-      const C = Object.entries(m.coeficientes_estandarizados).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-      nuevoGrafico("g-coeficientes", {
-        type: "bar",
-        data: {
-          labels: C.map(([v]) => NOMBRE_VARIABLE[v] || v),
-          datasets: [{ label: "Coeficiente estandarizado", data: C.map(([, c]) => c),
-            backgroundColor: C.map(([, c]) => (c > 0 ? "#9f3a38" : "#2f855a")), borderRadius: 3 }],
-        },
-        options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: {
-          x: { title: { display: true, text: "Efecto sobre el riesgo (positivo sube el riesgo; negativo lo baja)" } },
-        } },
-      });
-      }
-    }
-
-    function htmlArbol(m) {
-      const imp = Object.entries(m.importancia_variables).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-      return htmlLogistica(m) + `
-        <div class="grid-2" style="margin-top:18px">
-          ${bloque("Reglas que aprendió el árbol",
-            `Cada línea es una pregunta sobre un dato del cliente. Se lee de arriba hacia abajo: la clase 1 es "incumplirá" y la 0 es "pagará". Con ${m.hojas} hojas, cualquiera puede seguir la regla a mano.`,
-            `<pre class="reglas">${m.reglas.replace(/</g, "&lt;")}</pre>`, "ancho")}
-        </div>
-        <div style="margin-top:18px">
-          ${bloque("Qué variables usa más el árbol",
-            `Importancia de cada variable: qué parte de la reducción de error le corresponde. Suma 100 %.`,
-            lienzo("g-importancia-arbol", 300), "ancho")}
-        </div>`;
-    }
-
-    function dibujarArbol(m) {
-      dibujarLogistica(m);
-      const I = Object.entries(m.importancia_variables).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-      nuevoGrafico("g-importancia-arbol", {
-        type: "bar",
-        data: {
-          labels: I.map(([v]) => NOMBRE_VARIABLE[v] || v),
-          datasets: [{ label: "Importancia (%)", data: I.map(([, v]) => v * 100), backgroundColor: "#14213d", borderRadius: 3 }],
-        },
-        options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: {
-          x: { beginAtZero: true, title: { display: true, text: "Importancia (%)" } },
-        } },
-      });
-    }
-
-    // ---------- veredicto del revisor ----------
-
     function veredicto(m) {
       const p = m.metricas.prueba, e = m.metricas.entrenamiento;
-      if (m.id === "ridge_precio_m2") return `<b>Cumple y es sólido.</b> El error relativo en prueba es ${pct(p.MAPE_pct, 2)}, y el piso por ruido del mercado es 0.8 %. El modelo ya no puede mejorar mucho sin datos nuevos, y su tendencia es correcta en los 8 distritos.`;
+      if (m.id === "ridge_precio_m2") return `<b>Cumple y es sólido.</b> El error relativo en prueba es ${pct(p.MAPE_pct, 2)}, y el piso por ruido del mercado es 0,8 %. El modelo ya no puede mejorar mucho sin datos nuevos, y su tendencia es correcta en los 8 distritos.`;
       if (m.id === "boosting_precio") return `<b>Cumple.</b> R² de ${num(p.R2, 3)} y ${pct(m.graficos.errores.dentro_10_pct, 1)} de las predicciones con error menor a 10 %. Hay una diferencia moderada entre entrenamiento (${soles(e.MAE)}) y prueba (${soles(p.MAE)}): es un leve sobreajuste, aceptable para este volumen de datos.`;
-      if (m.id === "arbol_decision_incumplio") return `<b>Aceptable como reglas, por debajo de la logística.</b> El árbol tiene AUC de ${num(p.AUC, 2)} en prueba y ${num(m.metricas.validacion_cruzada_5.AUC_media, 2)} en validación cruzada: la diferencia muestra que su resultado varía según los datos. Su valor es la lectura: ${m.hojas} reglas que el negocio puede aplicar y revisar a mano, algo que la logística no ofrece.`;
       if (m.id === "logistica_incumplio") {
         const cm = m.graficos.matriz_umbral_0_25, marcados = cm.fp + cm.tp, positivos = cm.fn + cm.tp, total = marcados + cm.tn + cm.fn;
         const captura = cm.tp / positivos * 100, precision = cm.tp / marcados * 100, marcadosPct = marcados / total * 100;
-        return `<b>Útil como filtro de riesgo; el asesor decide.</b> Con el umbral de revisión (25 %) marca ${num(marcadosPct, 0)} de cada 100 solicitudes y detecta ${num(captura, 0)} % de los clientes que de verdad incumplen. De los marcados, ${num(precision, 0)} % incumple, frente a ${num(m.baseline ? (1 - m.baseline.exactitud_prueba) * 100 : 0, 0)} % del promedio: es decir, la revisión concentra los casos riesgosos. El AUC de ${num(p.AUC, 2)} está cerca del máximo que permiten estas variables (${num(m.graficos.auc_techo_teorico, 2)}); lo que queda sin explicar depende de datos que la solicitud no trae.`;
+        return `<b>Útil como filtro de riesgo; el asesor decide.</b> Con el umbral de revisión (25 %) marca ${num(marcadosPct, 0)} de cada 100 solicitudes y detecta ${num(captura, 0)} % de los clientes que de verdad incumplen. De los marcados, ${num(precision, 0)} % incumple, frente a ${num(m.baseline ? (1 - m.baseline.exactitud_prueba) * 100 : 0, 0)} % del promedio. El AUC de ${num(p.AUC, 2)} está cerca del máximo que permiten estas variables (${num(m.graficos.auc_techo_teorico, 2)}).`;
       }
-      return `<b>Descartado como segmentación; la evidencia está en la página.</b> Probamos de 2 a 8 grupos con silhouette: el mejor es ${num(p.silhouette, 2)}, así que los clientes forman un continuo y cualquier corte es arbitrario. Por eso el cotizador usa una regla de negocio que sí separa el incumplimiento real (A y C tienen tasas distintas y ordenadas).`;
+      return `<b>Aceptable como reglas, por debajo de la logística.</b> El árbol tiene AUC de ${num(p.AUC, 2)} en prueba y ${num(m.metricas.validacion_cruzada_5.AUC_media, 2)} en validación cruzada. Su valor es la lectura: ${m.hojas} reglas que el negocio puede seguir y revisar a mano, algo que la logística no ofrece.`;
     }
 
-    // ---------- detalle ----------
-
     function mostrarDetalle(m) {
-      destruirGraficos();
-      const metricas = (m.id === "ridge_precio_m2" || m.id === "boosting_precio") ? tablaRegresion(m)
-        : tablaClasificacion(m);
+      const metricas = (m.id === "ridge_precio_m2" || m.id === "boosting_precio") ? tablaRegresion(m) : tablaClasificacion(m);
+      const figuras = FIGURAS[m.id].map(([archivo, titulo, lectura]) => `
+          <figure class="figura">
+            <h3>${titulo}</h3>
+            <p class="lectura">${lectura}</p>
+            <img src="graficos/${archivo}" alt="${titulo}" loading="lazy">
+          </figure>`).join("");
       const extra = m.nota ? `<p class="nota">${m.nota}</p>` : "";
-      const graficosHtml = m.id === "ridge_precio_m2" ? htmlRidge(m)
-        : m.id === "boosting_precio" ? htmlBoosting(m)
-        : m.id === "logistica_incumplio" ? htmlLogistica(m) : htmlArbol(m);
-
       document.getElementById("detalle").innerHTML = `
         <section class="seccion tarjeta" id="${m.id}-detalle">
           <div class="etiqueta">${m.familia}</div>
           <h2>${m.nombre}</h2>
           <p class="sub" style="margin-bottom:16px">${m.tarea}</p>
           <div class="veredicto">${veredicto(m)}</div>
-          <h3 style="font-family:var(--serif);font-weight:400;font-size:20px;margin:6px 0 12px">Gráficos</h3>
-          ${graficosHtml}
+          <h3 style="font-family:var(--serif);font-weight:400;font-size:20px;margin:24px 0 12px">Gráficos</h3>
+          <div class="figuras">${figuras}</div>
           <h3 style="font-family:var(--serif);font-weight:400;font-size:20px;margin:30px 0 8px">Errores de entrenamiento y de prueba</h3>
           ${metricas}
           ${extra}
           <h3 style="font-family:var(--serif);font-weight:400;font-size:20px;margin:30px 0 8px">Características</h3>
           ${caracteristicas(m)}
         </section>`;
-
-      if (typeof Chart === "undefined") {
-        document.getElementById("detalle").insertAdjacentHTML("afterbegin",
-          '<p class="nota">No se pudo cargar la librería de gráficos (Chart.js). Revisa tu conexión a internet.</p>');
-      } else if (m.id === "ridge_precio_m2") dibujarRidge(m);
-      else if (m.id === "boosting_precio") dibujarBoosting(m);
-      else if (m.id === "logistica_incumplio") dibujarLogistica(m);
-      else dibujarArbol(m);
-
       document.getElementById(m.id + "-detalle").scrollIntoView({ behavior: "smooth" });
-    }
-
-    async function cargarSegmentos() {
-      const cont = document.getElementById("tabla-segmentos");
-      try {
-        const r = await fetch("/api/modelos/segmentos_riesgo");
-        const S = await r.json();
-        const filas = S.segmentos.map((s) => `<tr><td>${s.segmento} · ${s.nombre}</td><td>${s.regla}</td>
-          <td class="num">${num(s.n_clientes, 0)} (${num(s.porcentaje_clientes, 1)} %)</td>
-          <td class="num">${num(s.incumplimiento_pct, 1)} %</td></tr>`).join("");
-        cont.innerHTML = `<table><tr><th>Segmento</th><th>Regla</th><th class="num">Clientes</th>
-          <th class="num">Incumplieron de verdad</th></tr>${filas}</table>
-          <p class="nota">${S.nota}</p>`;
-        if (typeof Chart !== "undefined") {
-          new Chart(document.getElementById("g-segmentos"), {
-            type: "bar",
-            data: { labels: S.segmentos.map((s) => s.segmento + " · " + s.nombre),
-                    datasets: [{ label: "% que incumplió", data: S.segmentos.map((s) => s.incumplimiento_pct),
-                                 backgroundColor: ["#2e7d5b", "#b8862a", "#a23b2c"] }] },
-            options: { responsive: true, maintainAspectRatio: false,
-                       plugins: { legend: { display: false } },
-                       scales: { y: { beginAtZero: true, title: { display: true, text: "% de clientes que incumplieron" } } } },
-          });
-        }
-      } catch (e) {
-        cont.innerHTML = '<p class="nota">No se pudo cargar la segmentación. ¿Está encendida la API?</p>';
-      }
     }
 
     async function cargarValidacion() {
@@ -647,7 +266,6 @@
     }
 
     async function cargar() {
-      cargarSegmentos();
       cargarValidacion();
       const cont = document.getElementById("tarjetas");
       try {
