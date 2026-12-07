@@ -8,7 +8,7 @@
     "antiguedad_inmueble": 2,
     "piso": 18,
     "cochera": "No",
-    "imagen": "img/miraflores.svg",
+    "imagen": "img/miraflores.webp",
     "id": 1
   },
   {
@@ -20,7 +20,7 @@
     "antiguedad_inmueble": 1,
     "piso": 20,
     "cochera": "Si",
-    "imagen": "img/san-isidro.svg",
+    "imagen": "img/san-isidro.webp",
     "id": 2
   },
   {
@@ -32,7 +32,7 @@
     "antiguedad_inmueble": 35,
     "piso": 19,
     "cochera": "Si",
-    "imagen": "img/barranco.svg",
+    "imagen": "img/barranco.webp",
     "id": 3
   },
   {
@@ -44,7 +44,7 @@
     "antiguedad_inmueble": 34,
     "piso": 15,
     "cochera": "Si",
-    "imagen": "img/surco.svg",
+    "imagen": "img/surco.webp",
     "id": 4
   },
   {
@@ -56,7 +56,7 @@
     "antiguedad_inmueble": 2,
     "piso": 9,
     "cochera": "Si",
-    "imagen": "img/la-molina.svg",
+    "imagen": "img/la-molina.webp",
     "id": 5
   },
   {
@@ -68,7 +68,7 @@
     "antiguedad_inmueble": 4,
     "piso": 9,
     "cochera": "No",
-    "imagen": "img/jesus-maria.svg",
+    "imagen": "img/jesus-maria.webp",
     "id": 6
   },
   {
@@ -80,7 +80,7 @@
     "antiguedad_inmueble": 40,
     "piso": 4,
     "cochera": "No",
-    "imagen": "img/san-miguel.svg",
+    "imagen": "img/san-miguel.webp",
     "id": 7
   },
   {
@@ -92,7 +92,7 @@
     "antiguedad_inmueble": 16,
     "piso": 16,
     "cochera": "Si",
-    "imagen": "img/callao.svg",
+    "imagen": "img/callao.webp",
     "id": 8
   }
 ]
