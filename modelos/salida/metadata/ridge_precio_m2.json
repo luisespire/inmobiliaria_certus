@@ -1205,9 +1205,9 @@
     },
     "error_minimo_por_ruido_pct": 0.8
   },
-  "tiempo_entrenamiento_s": 0.29,
+  "tiempo_entrenamiento_s": 0.32,
   "archivo": "modelos/ridge_precio_m2.joblib",
-  "fecha_entrenamiento": "2026-12-07T03:09:21",
+  "fecha_entrenamiento": "2026-12-07T03:23:47",
   "versiones": {
     "python": "3.12.10",
     "scikit-learn": "1.7.2",

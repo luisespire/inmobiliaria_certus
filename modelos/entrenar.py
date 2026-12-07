@@ -420,6 +420,34 @@ def entrenar_arbol(cotizaciones):
     reglas = export_text(arbol, feature_names=[ETIQUETAS_VARIABLES[c] for c in columnas], decimals=3)
     importancia = dict(zip(columnas, arbol.feature_importances_.round(4).tolist()))
 
+    # Como en el cuaderno de clase: se ajusta la profundidad mirando la VALIDACION (parte del
+    # entrenamiento), nunca la prueba. Se muestra cuando el arbol empieza a memorizar.
+    Xa, Xv, ya, yv = train_test_split(X_tr, y_tr, test_size=0.3, random_state=SEMILLA, stratify=y_tr)
+
+    def arbol_con(**params):
+        return Pipeline([("imp", SimpleImputer(strategy="median")),
+                         ("modelo", DecisionTreeClassifier(random_state=SEMILLA, **params))]).fit(Xa, ya)
+
+    curva = []
+    for d in range(1, 16):
+        m = arbol_con(max_depth=d)
+        curva.append({"profundidad": d,
+                      "AUC_entrenamiento": round(float(roc_auc_score(ya, m.predict_proba(Xa)[:, 1])), 4),
+                      "AUC_validacion": round(float(roc_auc_score(yv, m.predict_proba(Xv)[:, 1])), 4),
+                      "hojas": int(m.named_steps["modelo"].get_n_leaves())})
+    configuraciones = {"Sin límites (memoriza)": {}, "Profundidad 4": {"max_depth": 4},
+                       "Profundidad 4 + clase balanceada": {"max_depth": 4, "class_weight": "balanced"}}
+    comparacion = []
+    for nombre, params in configuraciones.items():
+        m = arbol_con(**params)
+        prob_v = m.predict_proba(Xv)[:, 1]
+        marcados = prob_v >= 0.25
+        comparacion.append({"configuracion": nombre,
+                            "AUC_entrenamiento": round(float(roc_auc_score(ya, m.predict_proba(Xa)[:, 1])), 4),
+                            "AUC_validacion": round(float(roc_auc_score(yv, prob_v)), 4),
+                            "recall_umbral_025": round(float((marcados & (yv.values == 1)).sum() / (yv.values == 1).sum()), 4),
+                            "hojas": int(m.named_steps["modelo"].get_n_leaves())})
+
     prob_tr = modelo.predict_proba(X_tr)[:, 1]
     prob_te = modelo.predict_proba(X_te)[:, 1]
     graficos = graficos_clasificacion(y_te, prob_te)
@@ -436,6 +464,8 @@ def entrenar_arbol(cotizaciones):
         "hojas": int(arbol.get_n_leaves()),
         "importancia_variables": importancia,
         "reglas": reglas,
+        "experimento_profundidad": {"curva": curva, "elegida": int(busqueda.best_params_["modelo__max_depth"])},
+        "comparacion_validacion": comparacion,
         "metricas": {
             "entrenamiento": metricas_clasificacion(y_tr, prob_tr),
             "prueba": metricas_clasificacion(y_te, prob_te),

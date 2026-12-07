@@ -84,7 +84,9 @@
       ],
       arbol_decision_incumplio: [
         ["arbol_estructura.png", "Reglas del árbol",
-         "Cada nodo es una pregunta sobre el cliente. Se sigue de arriba hacia abajo: si la respuesta es sí, se va a la izquierda. Las hojas indican cuántos clientes caen ahí y si la mayoría paga o incumple."],
+         "Cada nodo es una pregunta sobre el cliente. Se sigue de arriba hacia abajo: si la respuesta es sí, se va a la izquierda. En cada nodo el árbol eligió la pregunta que más separa a los que pagan de los que incumplen. Las hojas indican cuántos clientes caen ahí y si la mayoría paga o incumple."],
+        ["arbol_profundidad.png", "Cuánta profundidad conviene",
+         "Como en el cuaderno de clase: la línea azul es la validación, que los datos no usaron para entrenar. Subir la profundidad mejora la validación hasta un punto y después la empeora, mientras el entrenamiento sigue subiendo: eso es memorizar. Elegimos profundidad 4 para que las reglas se puedan leer; la validación alcanza su máximo algo más adelante."],
         ["arbol_matriz.png", "Matriz de confusión con el umbral de revisión",
          "Cada celda cuenta solicitudes de prueba, igual que en la logística."],
         ["arbol_roc.png", "Curva ROC",
@@ -228,7 +230,15 @@
             <p class="lectura">${lectura}</p>
             <a href="graficos/${archivo}" target="_blank" rel="noopener" title="Abrir la imagen completa"><img src="graficos/${archivo}" alt="${titulo}" loading="lazy"></a>
           </figure>`).join("");
-      const extra = m.nota ? `<p class="nota">${m.nota}</p>` : "";
+      let extra = m.nota ? `<p class="nota">${m.nota}</p>` : "";
+      if (m.id === "arbol_decision_incumplio") {
+        const filasC = m.comparacion_validacion.map((c) => `<tr><td>${c.configuracion}</td><td class="num">${num(c.AUC_entrenamiento, 3)}</td><td class="num">${num(c.AUC_validacion, 3)}</td><td class="num">${pct(c.recall_umbral_025 * 100, 0)}</td><td class="num">${c.hojas}</td></tr>`).join("");
+        extra += `<h3 style="font-family:var(--serif);font-weight:400;font-size:20px;margin:30px 0 8px">Comparación de configuraciones (validación)</h3>
+          <table><tr><th>Configuración</th><th class="num">AUC entrenamiento</th><th class="num">AUC validación</th><th class="num">Recall con umbral 0,25</th><th class="num">Hojas</th></tr>${filasC}</table>
+          <p class="nota">Con clase balanceada el recall con umbral 0,25 sube mucho, pero eso se debe a que las probabilidades cambian de escala: el umbral 0,25 ya no significa lo mismo. Por eso no la adoptamos sin volver a calibrar el umbral.</p>
+          <details style="margin-top:18px"><summary style="cursor:pointer;color:var(--azul)">Ver las reglas en texto</summary>
+          <pre class="reglas">${m.reglas.replace(/</g, "&lt;")}</pre></details>`;
+      }
       document.getElementById("detalle").innerHTML = `
         <section class="seccion tarjeta" id="${m.id}-detalle">
           <div class="etiqueta">${m.familia}</div>

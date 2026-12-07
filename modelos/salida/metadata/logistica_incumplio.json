@@ -457,9 +457,9 @@
     },
     "auc_techo_teorico": 0.7388
   },
-  "tiempo_entrenamiento_s": 0.52,
+  "tiempo_entrenamiento_s": 0.71,
   "archivo": "modelos/logistica_incumplio.joblib",
-  "fecha_entrenamiento": "2026-12-07T03:10:56",
+  "fecha_entrenamiento": "2026-12-07T03:25:21",
   "versiones": {
     "python": "3.12.10",
     "scikit-learn": "1.7.2",

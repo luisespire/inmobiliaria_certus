@@ -34,6 +34,124 @@
     "ratio_deuda": 0.0383
   },
   "reglas": "|--- carga (cuota/ingreso) <= 0.420\n|   |--- antigüedad laboral <= 10.500\n|   |   |--- carga (cuota/ingreso) <= 0.301\n|   |   |   |--- ratio de deuda <= 0.296\n|   |   |   |   |--- class: 0\n|   |   |   |--- ratio de deuda >  0.296\n|   |   |   |   |--- class: 0\n|   |   |--- carga (cuota/ingreso) >  0.301\n|   |   |   |--- atrasos en 2 años <= 1.500\n|   |   |   |   |--- class: 0\n|   |   |   |--- atrasos en 2 años >  1.500\n|   |   |   |   |--- class: 0\n|   |--- antigüedad laboral >  10.500\n|   |   |--- carga (cuota/ingreso) <= 0.348\n|   |   |   |--- atrasos en 2 años <= 0.500\n|   |   |   |   |--- class: 0\n|   |   |   |--- atrasos en 2 años >  0.500\n|   |   |   |   |--- class: 0\n|   |   |--- carga (cuota/ingreso) >  0.348\n|   |   |   |--- antigüedad laboral <= 13.500\n|   |   |   |   |--- class: 0\n|   |   |   |--- antigüedad laboral >  13.500\n|   |   |   |   |--- class: 0\n|--- carga (cuota/ingreso) >  0.420\n|   |--- carga (cuota/ingreso) <= 0.612\n|   |   |--- antigüedad laboral <= 11.500\n|   |   |   |--- carga (cuota/ingreso) <= 0.464\n|   |   |   |   |--- class: 0\n|   |   |   |--- carga (cuota/ingreso) >  0.464\n|   |   |   |   |--- class: 0\n|   |   |--- antigüedad laboral >  11.500\n|   |   |   |--- ratio de deuda <= 0.139\n|   |   |   |   |--- class: 0\n|   |   |   |--- ratio de deuda >  0.139\n|   |   |   |   |--- class: 0\n|   |--- carga (cuota/ingreso) >  0.612\n|   |   |--- antigüedad laboral <= 12.500\n|   |   |   |--- class: 1\n|   |   |--- antigüedad laboral >  12.500\n|   |   |   |--- class: 0\n",
+  "experimento_profundidad": {
+    "curva": [
+      {
+        "profundidad": 1,
+        "AUC_entrenamiento": 0.6033,
+        "AUC_validacion": 0.5893,
+        "hojas": 2
+      },
+      {
+        "profundidad": 2,
+        "AUC_entrenamiento": 0.6772,
+        "AUC_validacion": 0.6567,
+        "hojas": 4
+      },
+      {
+        "profundidad": 3,
+        "AUC_entrenamiento": 0.7072,
+        "AUC_validacion": 0.6861,
+        "hojas": 8
+      },
+      {
+        "profundidad": 4,
+        "AUC_entrenamiento": 0.7213,
+        "AUC_validacion": 0.691,
+        "hojas": 16
+      },
+      {
+        "profundidad": 5,
+        "AUC_entrenamiento": 0.7332,
+        "AUC_validacion": 0.6956,
+        "hojas": 31
+      },
+      {
+        "profundidad": 6,
+        "AUC_entrenamiento": 0.7491,
+        "AUC_validacion": 0.7045,
+        "hojas": 59
+      },
+      {
+        "profundidad": 7,
+        "AUC_entrenamiento": 0.7653,
+        "AUC_validacion": 0.6978,
+        "hojas": 102
+      },
+      {
+        "profundidad": 8,
+        "AUC_entrenamiento": 0.7914,
+        "AUC_validacion": 0.6807,
+        "hojas": 168
+      },
+      {
+        "profundidad": 9,
+        "AUC_entrenamiento": 0.8191,
+        "AUC_validacion": 0.6583,
+        "hojas": 253
+      },
+      {
+        "profundidad": 10,
+        "AUC_entrenamiento": 0.8478,
+        "AUC_validacion": 0.6355,
+        "hojas": 363
+      },
+      {
+        "profundidad": 11,
+        "AUC_entrenamiento": 0.879,
+        "AUC_validacion": 0.5966,
+        "hojas": 488
+      },
+      {
+        "profundidad": 12,
+        "AUC_entrenamiento": 0.9068,
+        "AUC_validacion": 0.5905,
+        "hojas": 627
+      },
+      {
+        "profundidad": 13,
+        "AUC_entrenamiento": 0.931,
+        "AUC_validacion": 0.5774,
+        "hojas": 763
+      },
+      {
+        "profundidad": 14,
+        "AUC_entrenamiento": 0.9529,
+        "AUC_validacion": 0.5796,
+        "hojas": 918
+      },
+      {
+        "profundidad": 15,
+        "AUC_entrenamiento": 0.9684,
+        "AUC_validacion": 0.5635,
+        "hojas": 1040
+      }
+    ],
+    "elegida": 4
+  },
+  "comparacion_validacion": [
+    {
+      "configuracion": "Sin límites (memoriza)",
+      "AUC_entrenamiento": 1.0,
+      "AUC_validacion": 0.5612,
+      "recall_umbral_025": 0.2969,
+      "hojas": 1636
+    },
+    {
+      "configuracion": "Profundidad 4",
+      "AUC_entrenamiento": 0.7213,
+      "AUC_validacion": 0.691,
+      "recall_umbral_025": 0.3742,
+      "hojas": 16
+    },
+    {
+      "configuracion": "Profundidad 4 + clase balanceada",
+      "AUC_entrenamiento": 0.7305,
+      "AUC_validacion": 0.7015,
+      "recall_umbral_025": 0.9214,
+      "hojas": 16
+    }
+  ],
   "metricas": {
     "entrenamiento": {
       "exactitud": 0.8277,
@@ -329,9 +447,9 @@
     },
     "auc_techo_teorico": 0.7388
   },
-  "tiempo_entrenamiento_s": 1.77,
+  "tiempo_entrenamiento_s": 3.11,
   "archivo": "modelos/arbol_decision_incumplio.joblib",
-  "fecha_entrenamiento": "2026-12-07T03:10:58",
+  "fecha_entrenamiento": "2026-12-07T03:25:25",
   "versiones": {
     "python": "3.12.10",
     "scikit-learn": "1.7.2",

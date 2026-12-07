@@ -238,6 +238,21 @@ def arbol_estructura(m):
     guardar(fig, "arbol_estructura.png")
 
 
+def arbol_profundidad(m):
+    E = m["experimento_profundidad"]
+    prof = [c["profundidad"] for c in E["curva"]]
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    ax.plot(prof, [c["AUC_entrenamiento"] for c in E["curva"]], "o-", color=GRIS, label="Entrenamiento")
+    ax.plot(prof, [c["AUC_validacion"] for c in E["curva"]], "o-", color=AZUL, lw=2.5, label="Validación")
+    ax.axvline(E["elegida"], color=ORO, ls="--", lw=2, label=f"Profundidad elegida: {E['elegida']}")
+    ax.set_xlabel("Profundidad máxima del árbol (max_depth)")
+    ax.set_ylabel("AUC")
+    ax.set_xticks(prof)
+    ax.set_title("Más profundidad memoriza: la nota de entrenamiento sube y la de validación se cae")
+    ax.legend(loc="lower right")
+    guardar(fig, "arbol_profundidad.png")
+
+
 def arbol_importancia(m):
     I = sorted(((k, v) for k, v in m["importancia_variables"].items() if v > 0), key=lambda par: par[1])
     fig, ax = plt.subplots(figsize=(10, 4.5))
@@ -263,6 +278,7 @@ def main():
     clasificacion(arbol, "arbol")
     arbol_estructura(arbol)
     arbol_importancia(arbol)
+    arbol_profundidad(arbol)
 
 
 if __name__ == "__main__":
