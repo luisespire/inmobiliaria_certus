@@ -1,0 +1,11 @@
+# Nada de esto entra a la imagen. api/.env (con la clave) se queda fuera a proposito.
+.git
+.gitignore
+.env
+api/.env
+.venv
+__pycache__
+*.pyc
+modelos/salida
+Dockerfile
+.dockerignore
