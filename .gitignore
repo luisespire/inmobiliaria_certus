@@ -6,6 +6,3 @@ api/.env
 .venv/
 __pycache__/
 *.pyc
-
-# Modelos generados: se vuelven a entrenar con modelos/entrenar.py
-modelos/salida/

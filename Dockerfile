@@ -11,11 +11,8 @@ WORKDIR /app
 COPY api/requirements.txt api/requirements.txt
 RUN pip install -r api/requirements.txt
 
-# Codigo, datos y sitio web.
+# Codigo, datos, modelos ya entrenados (modelos/salida/) y sitio web.
 COPY . .
-
-# Los modelos no estan en GitHub (modelos/salida/ esta ignorada): se entrenan al construir.
-RUN python modelos/entrenar.py
 
 # Render entrega el puerto en $PORT.
 WORKDIR /app/api

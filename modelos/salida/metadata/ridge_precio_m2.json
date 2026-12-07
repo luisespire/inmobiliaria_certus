@@ -1,0 +1,58 @@
+{
+  "id": "ridge_precio_m2",
+  "nombre": "Regresion Ridge",
+  "familia": "Lineal",
+  "tarea": "Regresion: precio por m2 del distrito (proyeccion a 3 y 6 meses)",
+  "objetivo": "precio_m2",
+  "tabla": "mercado_mensual.csv",
+  "variables": [
+    "mes_index",
+    "sen_mes",
+    "cos_mes",
+    "distrito"
+  ],
+  "split": "temporal: meses 0-25 entrenamiento, 26-35 prueba",
+  "n_entrenamiento": 208,
+  "n_prueba": 80,
+  "hiperparametros": {
+    "alpha": 0.01
+  },
+  "metricas": {
+    "entrenamiento": {
+      "MAE": 48.3066,
+      "RMSE": 61.8254,
+      "R2": 0.9954
+    },
+    "prueba": {
+      "MAE": 105.0135,
+      "RMSE": 123.4928,
+      "R2": 0.9853
+    },
+    "prueba_6_meses": {
+      "MAE": 101.7953,
+      "RMSE": 121.0317,
+      "R2": 0.9858
+    },
+    "validacion_cruzada_5": {
+      "MAE_media": 52.3749,
+      "MAE_desv": 5.4363,
+      "R2_media": 0.9945,
+      "R2_desv": 0.0007
+    }
+  },
+  "baseline": {
+    "descripcion": "predecir el promedio del entrenamiento",
+    "MAE_prueba": 826.45
+  },
+  "nota": "La validacion cruzada es aleatoria y solo sirve de referencia; la prueba temporal es la que mide la proyeccion.",
+  "tiempo_entrenamiento_s": 0.22,
+  "archivo": "modelos/ridge_precio_m2.joblib",
+  "fecha_entrenamiento": "2026-12-07T00:32:05",
+  "versiones": {
+    "python": "3.12.10",
+    "scikit-learn": "1.7.2",
+    "numpy": "2.5.1",
+    "pandas": "2.3.2"
+  },
+  "semilla": 42
+}

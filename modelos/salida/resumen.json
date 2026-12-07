@@ -1,0 +1,40 @@
+{
+  "ridge_precio_m2": {
+    "nombre": "Regresion Ridge",
+    "tarea": "Regresion: precio por m2 del distrito (proyeccion a 3 y 6 meses)",
+    "prueba": {
+      "MAE": 105.0135,
+      "RMSE": 123.4928,
+      "R2": 0.9853
+    }
+  },
+  "boosting_precio": {
+    "nombre": "Boosting (Gradient Boosting)",
+    "tarea": "Regresion: precio de cierre del inmueble",
+    "prueba": {
+      "MAE": 16779.8283,
+      "RMSE": 25415.9952,
+      "R2": 0.9934
+    }
+  },
+  "logistica_incumplio": {
+    "nombre": "Regresion logistica",
+    "tarea": "Clasificacion: probabilidad de que el cliente incumpla",
+    "prueba": {
+      "exactitud": 0.827,
+      "precision": 0.5888,
+      "recall": 0.1081,
+      "F1": 0.1827,
+      "AUC": 0.7313,
+      "Brier": 0.1295
+    }
+  },
+  "kmeans_segmentos": {
+    "nombre": "K-Means",
+    "tarea": "Segmentacion de clientes por perfil financiero",
+    "prueba": {
+      "silhouette": 0.2163,
+      "inercia_por_muestra": 2.2951
+    }
+  }
+}
