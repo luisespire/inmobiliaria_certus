@@ -1,0 +1,153 @@
+{
+  "fecha": "2026-12-07T02:44:02",
+  "criterios": [
+    {
+      "modelo": "Ridge",
+      "criterio": "Error relativo en prueba <= piso de ruido + 0,5 pp",
+      "valor": 1.127,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Ridge",
+      "criterio": "MAE en prueba menor a 25 % de la linea base",
+      "valor": 0.0561,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Ridge",
+      "criterio": "R2 en prueba >= 0,95",
+      "valor": 0.997,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Ridge",
+      "criterio": "Proyeccion a 6 meses: error relativo <= 2 %",
+      "valor": 1.1592,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Boosting",
+      "criterio": "MAE en prueba menor a 25 % de la linea base",
+      "valor": 0.0649,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Boosting",
+      "criterio": "R2 en prueba >= 0,95",
+      "valor": 0.9934,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Boosting",
+      "criterio": "Sobreajuste: MAE de prueba no supera 25 % al de entrenamiento",
+      "valor": 0.1369,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Boosting",
+      "criterio": "Predicciones con error menor a 10 % >= 90 %",
+      "valor": 98.5,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Logistica",
+      "criterio": "AUC en prueba >= techo teorico - 0,02",
+      "valor": 0.7312,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Logistica",
+      "criterio": "Log-perdida en prueba menor a la linea base",
+      "valor": 0.4163,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Logistica",
+      "criterio": "El 10 % mas riesgoso incumple >= 2 veces el promedio",
+      "valor": 2.731,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Logistica",
+      "criterio": "La matriz de confusion suma el total de prueba",
+      "valor": 6000.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Logistica",
+      "criterio": "AUC de validacion cruzada: desviacion <= 0,02",
+      "valor": 0.0089,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "K-Means (diagnostico)",
+      "criterio": "Silhouette en prueba (informativo)",
+      "valor": 0.2163,
+      "tipo": "info",
+      "ok": true
+    },
+    {
+      "modelo": "K-Means (diagnostico)",
+      "criterio": "Silhouette bajo 0,25: los clientes no forman grupos naturales",
+      "valor": 0.2163,
+      "tipo": "info",
+      "ok": true
+    },
+    {
+      "modelo": "Segmentos de riesgo",
+      "criterio": "El incumplimiento real sube de A a B a C",
+      "valor": 21.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Segmentos de riesgo",
+      "criterio": "A + B + C + sin datos suman el total de clientes",
+      "valor": 20000.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "ridge_precio_m2",
+      "criterio": "Prueba de humo: predicciones finitas sobre 50 filas reales",
+      "valor": 1.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "boosting_precio",
+      "criterio": "Prueba de humo: predicciones finitas sobre 50 filas reales",
+      "valor": 1.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "logistica_incumplio",
+      "criterio": "Prueba de humo: predicciones finitas sobre 50 filas reales",
+      "valor": 1.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "kmeans_segmentos",
+      "criterio": "Prueba de humo: predicciones finitas sobre 50 filas reales",
+      "valor": 1.0,
+      "tipo": "gate",
+      "ok": true
+    }
+  ],
+  "aprobado": true
+}
