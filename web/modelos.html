@@ -226,7 +226,7 @@
           <figure class="figura">
             <h3>${titulo}</h3>
             <p class="lectura">${lectura}</p>
-            <img src="graficos/${archivo}" alt="${titulo}" loading="lazy">
+            <a href="graficos/${archivo}" target="_blank" rel="noopener" title="Abrir la imagen completa"><img src="graficos/${archivo}" alt="${titulo}" loading="lazy"></a>
           </figure>`).join("");
       const extra = m.nota ? `<p class="nota">${m.nota}</p>` : "";
       document.getElementById("detalle").innerHTML = `
