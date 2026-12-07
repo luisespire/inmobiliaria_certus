@@ -91,13 +91,27 @@ def validar_logistica():
             m["metricas"]["validacion_cruzada_5"]["AUC_desv"], lambda v: v <= 0.02)
 
 
-def validar_kmeans():
-    m = leer("kmeans_segmentos")
-    sil = m["metricas"]["prueba"]["silhouette"]
-    revisar("K-Means (diagnóstico)", "Silhouette en prueba (informativo)", sil,
-            lambda v: True, tipo="info")
-    revisar("K-Means (diagnóstico)", "Silhouette bajo 0,25: los clientes no forman grupos naturales",
-            sil, lambda v: v < 0.25, tipo="info")
+def validar_arbol():
+    m = leer("arbol_decision_incumplio")
+    p = m["metricas"]["prueba"]
+    g = m["graficos"]
+    techo = g["auc_techo_teorico"]
+    base_ll = m["baseline"]["logloss_prueba"]
+    revisar("Árbol de decisión", "AUC en prueba >= techo teórico - 0,05", p["AUC"],
+            lambda v: v >= techo - 0.05)
+    revisar("Árbol de decisión", "Log-pérdida en prueba menor a la línea base", p["logloss"],
+            lambda v: v < base_ll)
+    top = g["deciles"]["datos"][0]["tasa_incumplio"] / g["deciles"]["tasa_base"]
+    revisar("Árbol de decisión", "El 10 % más riesgoso incumple >= 2 veces el promedio", top,
+            lambda v: v >= 2.0)
+    revisar("Árbol de decisión", "Reglas legibles: no más de 16 hojas", m["hojas"],
+            lambda v: v <= 16)
+    cm = g["matriz_umbral_0_25"]
+    total = cm["tn"] + cm["fp"] + cm["fn"] + cm["tp"]
+    revisar("Árbol de decisión", "La matriz de confusión suma el total de prueba", total,
+            lambda v: v == m["n_prueba"])
+    revisar("Árbol de decisión", "AUC de validación cruzada: desviación <= 0,02",
+            m["metricas"]["validacion_cruzada_5"]["AUC_desv"], lambda v: v <= 0.02)
 
 
 def validar_segmentos():
@@ -122,15 +136,13 @@ def prueba_de_humo():
         "ridge_precio_m2": (mercado.head(50), leer("ridge_precio_m2")["variables"]),
         "boosting_precio": (cotizaciones, leer("boosting_precio")["variables"]),
         "logistica_incumplio": (cotizaciones, leer("logistica_incumplio")["variables"]),
-        "kmeans_segmentos": (cotizaciones, leer("kmeans_segmentos")["variables"]),
+        "arbol_decision_incumplio": (cotizaciones, leer("arbol_decision_incumplio")["variables"]),
     }
     for id_modelo, (datos, columnas) in casos.items():
         modelo = joblib.load(SALIDA / "modelos" / f"{id_modelo}.joblib")
         X = datos[columnas]
-        if id_modelo == "logistica_incumplio":
+        if id_modelo in ("logistica_incumplio", "arbol_decision_incumplio"):
             pred = modelo.predict_proba(X)[:, 1]
-        elif id_modelo == "kmeans_segmentos":
-            pred = modelo.predict(X).astype(float)
         else:
             pred = modelo.predict(X)
         revisar(id_modelo, "Prueba de humo: predicciones finitas sobre 50 filas reales",
@@ -146,7 +158,7 @@ def main():
     validar_ridge()
     validar_boosting()
     validar_logistica()
-    validar_kmeans()
+    validar_arbol()
     validar_segmentos()
     prueba_de_humo()
 

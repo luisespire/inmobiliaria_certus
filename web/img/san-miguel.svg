@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Imagen referencial de Departamento de 1 habitación en San Miguel">
+  <defs><linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1d2b44"/><stop offset="1" stop-color="#44598a"/></linearGradient></defs>
+  <rect width="800" height="500" fill="url(#cielo)"/>
+  <circle cx="650" cy="110" r="42" fill="#f6f1e7" opacity="0.18"/>
+  <rect x="240" y="174" width="320" height="256" fill="#f6f1e7" opacity="0.10"/>
+  <rect x="280" y="178" width="240" height="252" fill="#0f172a" opacity="0.35"/>
+  <rect x="300" y="372" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="380" y="372" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="460" y="372" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="300" y="314" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="380" y="314" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="460" y="314" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="300" y="256" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="380" y="256" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="460" y="256" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="300" y="198" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="380" y="198" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/><rect x="460" y="198" width="48" height="36" rx="3" fill="#f6f1e7" opacity="0.85"/>
+  <rect x="0" y="430" width="800" height="70" fill="#0f172a" opacity="0.45"/>
+  <text x="400" y="478" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#f6f1e7">San Miguel · imagen referencial</text>
+</svg>

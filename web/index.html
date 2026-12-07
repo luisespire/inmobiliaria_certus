@@ -45,6 +45,7 @@
   <div id="ficha" class="modal" role="dialog" aria-modal="true" aria-labelledby="ficha-titulo">
     <div class="caja">
       <h2 id="ficha-titulo"></h2>
+      <img id="ficha-imagen" class="ficha-imagen" alt="">
       <div id="ficha-datos" class="filas"></div>
       <div class="simulador">
         <h2>Simulador de cuota</h2>
@@ -76,17 +77,8 @@
   <script>
     const TASA_ANUAL = 0.10;
     const soles = (n) => "S/ " + Math.round(n).toLocaleString("es-PE");
-    const DEGRADADOS = [
-      ["#14213d", "#3b4f7a"], ["#2d3e5f", "#8a6d3b"], ["#1f3b4d", "#5b8a86"], ["#3a2e4f", "#7f6a92"],
-      ["#2b3a2f", "#6f8c6a"], ["#4a3a2a", "#b8862a"], ["#1d2b44", "#44598a"], ["#33404f", "#9aa8b8"]
-    ];
     let catalogo = [];
     let inmuebleActual = null;
-
-    function degradado(distrito) {
-      const i = Math.abs([...distrito].reduce((a, c) => a + c.charCodeAt(0), 0)) % DEGRADADOS.length;
-      return `linear-gradient(135deg, ${DEGRADADOS[i][0]}, ${DEGRADADOS[i][1]})`;
-    }
 
     function cuota(precio, porcentaje, plazo) {
       const monto = precio * porcentaje;
@@ -104,6 +96,8 @@
     function abrirFicha(inm) {
       inmuebleActual = inm;
       document.getElementById("ficha-titulo").textContent = inm.titulo;
+      document.getElementById("ficha-imagen").src = inm.imagen;
+      document.getElementById("ficha-imagen").alt = `Imagen referencial de ${inm.titulo}`;
       document.getElementById("ficha-datos").innerHTML = `
         <div><b>Distrito</b>${inm.distrito}</div>
         <div><b>Superficie</b>${inm.m2} m²</div>
@@ -112,7 +106,9 @@
         <div><b>Antigüedad</b>${inm.antiguedad_inmueble} años</div>
         <div><b>Piso</b>${inm.piso}</div>
         <div><b>Cochera</b>${inm.cochera}</div>
-        <div><b>Precio estimado</b>${soles(inm.precio_estimado)}</div>`;
+        <div><b>Precio estimado</b>${soles(inm.precio_estimado)}</div>
+        <div><b>Precio por m² estimado</b>${soles(inm.precio_estimado / inm.m2)}</div>
+        <div><b>Mercado del distrito</b>${soles(inm.precio_m2_distrito)} por m²</div>`;
       actualizarSimulador();
       document.getElementById("ficha").classList.add("abierto");
     }
@@ -121,7 +117,7 @@
       const div = document.createElement("div");
       div.className = "tarjeta inmueble";
       div.innerHTML = `
-        <div class="imagen"><span class="distrito"></span></div>
+        <div class="imagen"><img alt="" loading="lazy"><span class="distrito"></span></div>
         <div class="cuerpo">
           <div class="titulo"></div>
           <div class="meta">${inm.m2} m² · ${inm.habitaciones} hab. · ${inm.banos} ${inm.banos === 1 ? "baño" : "baños"}</div>
@@ -129,7 +125,8 @@
           <div class="precio-m2">Mercado del distrito: ${soles(inm.precio_m2_distrito)} por m²</div>
           <div class="acciones"><button class="secundario">Ver ficha</button></div>
         </div>`;
-      div.querySelector(".imagen").style.background = degradado(inm.distrito);
+      div.querySelector("img").src = inm.imagen;
+      div.querySelector("img").alt = `Imagen referencial de ${inm.titulo}`;
       div.querySelector(".distrito").textContent = inm.distrito;
       div.querySelector(".titulo").textContent = inm.titulo;
       div.querySelector("button").addEventListener("click", () => abrirFicha(inm));

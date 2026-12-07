@@ -1,8 +1,8 @@
 {
   "id": "logistica_incumplio",
-  "nombre": "Regresion logistica",
+  "nombre": "Regresión logística",
   "familia": "Lineal (clasificador)",
-  "tarea": "Clasificacion: probabilidad de que el cliente incumpla",
+  "tarea": "Clasificación: probabilidad de que el cliente incumpla",
   "objetivo": "incumplio (0 o 1)",
   "tabla": "cotizaciones.csv",
   "variables": [
@@ -457,9 +457,9 @@
     },
     "auc_techo_teorico": 0.7388
   },
-  "tiempo_entrenamiento_s": 0.71,
+  "tiempo_entrenamiento_s": 0.52,
   "archivo": "modelos/logistica_incumplio.joblib",
-  "fecha_entrenamiento": "2026-12-07T02:53:45",
+  "fecha_entrenamiento": "2026-12-07T03:10:56",
   "versiones": {
     "python": "3.12.10",
     "scikit-learn": "1.7.2",

@@ -47,7 +47,7 @@ MODELOS_METRICAS = {
     "precio": "ridge_precio_m2", "precio por m2": "ridge_precio_m2", "proyeccion": "ridge_precio_m2",
     "precio de cierre": "boosting_precio", "boosting": "boosting_precio",
     "incumplimiento": "logistica_incumplio", "logistica": "logistica_incumplio", "riesgo": "logistica_incumplio",
-    "kmeans": "kmeans_segmentos",   # diagnostico: no es el segmento del cotizador
+    "arbol": "arbol_decision_incumplio", "reglas": "arbol_decision_incumplio",
 }
 
 
@@ -100,7 +100,7 @@ def cotizar_inmueble(distrito: str = None, m2: float = None, habitaciones: int =
 @tool
 def ver_metricas(modelo: str) -> str:
     """Muestra el error de prueba de un modelo para responder preguntas de confiabilidad.
-    modelo: 'precio', 'precio de cierre', 'incumplimiento', 'segmentos' o 'kmeans'."""
+    modelo: 'precio', 'precio de cierre', 'incumplimiento', 'arbol' o 'segmentos'."""
     if _sin_acentos(modelo) in ("segmentos", "clientes", "segmento"):
         return json.dumps({"modelo": "Segmentos de riesgo (regla de negocio)",
                            "segmentos": servicio.SEGMENTOS["segmentos"],

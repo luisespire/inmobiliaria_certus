@@ -1,0 +1,342 @@
+{
+  "id": "arbol_decision_incumplio",
+  "nombre": "Árbol de decisión",
+  "familia": "Árboles (clasificador con reglas)",
+  "tarea": "Clasificación: reglas para identificar clientes que incumplen",
+  "objetivo": "incumplio (0 o 1)",
+  "tabla": "cotizaciones.csv",
+  "variables": [
+    "ingreso_mensual",
+    "deudas_mensuales",
+    "antiguedad_laboral",
+    "atrasos_2_anios",
+    "plazo_anios",
+    "cuota_mensual",
+    "carga",
+    "ratio_deuda"
+  ],
+  "split": "estratificado 70/30 (semilla 42)",
+  "n_entrenamiento": 14000,
+  "n_prueba": 6000,
+  "hiperparametros": {
+    "max_depth": 4,
+    "min_samples_leaf": 200
+  },
+  "hojas": 14,
+  "importancia_variables": {
+    "ingreso_mensual": 0.0,
+    "deudas_mensuales": 0.0,
+    "antiguedad_laboral": 0.2625,
+    "atrasos_2_anios": 0.0523,
+    "plazo_anios": 0.0,
+    "cuota_mensual": 0.0,
+    "carga": 0.6468,
+    "ratio_deuda": 0.0383
+  },
+  "reglas": "|--- carga (cuota/ingreso) <= 0.420\n|   |--- antigüedad laboral <= 10.500\n|   |   |--- carga (cuota/ingreso) <= 0.301\n|   |   |   |--- ratio de deuda <= 0.296\n|   |   |   |   |--- class: 0\n|   |   |   |--- ratio de deuda >  0.296\n|   |   |   |   |--- class: 0\n|   |   |--- carga (cuota/ingreso) >  0.301\n|   |   |   |--- atrasos en 2 años <= 1.500\n|   |   |   |   |--- class: 0\n|   |   |   |--- atrasos en 2 años >  1.500\n|   |   |   |   |--- class: 0\n|   |--- antigüedad laboral >  10.500\n|   |   |--- carga (cuota/ingreso) <= 0.348\n|   |   |   |--- atrasos en 2 años <= 0.500\n|   |   |   |   |--- class: 0\n|   |   |   |--- atrasos en 2 años >  0.500\n|   |   |   |   |--- class: 0\n|   |   |--- carga (cuota/ingreso) >  0.348\n|   |   |   |--- antigüedad laboral <= 13.500\n|   |   |   |   |--- class: 0\n|   |   |   |--- antigüedad laboral >  13.500\n|   |   |   |   |--- class: 0\n|--- carga (cuota/ingreso) >  0.420\n|   |--- carga (cuota/ingreso) <= 0.612\n|   |   |--- antigüedad laboral <= 11.500\n|   |   |   |--- carga (cuota/ingreso) <= 0.464\n|   |   |   |   |--- class: 0\n|   |   |   |--- carga (cuota/ingreso) >  0.464\n|   |   |   |   |--- class: 0\n|   |   |--- antigüedad laboral >  11.500\n|   |   |   |--- ratio de deuda <= 0.139\n|   |   |   |   |--- class: 0\n|   |   |   |--- ratio de deuda >  0.139\n|   |   |   |   |--- class: 0\n|   |--- carga (cuota/ingreso) >  0.612\n|   |   |--- antigüedad laboral <= 12.500\n|   |   |   |--- class: 1\n|   |   |--- antigüedad laboral >  12.500\n|   |   |   |--- class: 0\n",
+  "metricas": {
+    "entrenamiento": {
+      "exactitud": 0.8277,
+      "precision": 0.7277,
+      "recall": 0.0587,
+      "F1": 0.1086,
+      "AUC": 0.7237,
+      "Brier": 0.1297,
+      "logloss": 0.4174
+    },
+    "prueba": {
+      "exactitud": 0.824,
+      "precision": 0.6024,
+      "recall": 0.0466,
+      "F1": 0.0865,
+      "AUC": 0.6942,
+      "Brier": 0.1354,
+      "logloss": 0.4332
+    },
+    "validacion_cruzada_5": {
+      "AUC_media": 0.7121,
+      "AUC_desv": 0.0126,
+      "recall_media": 0.1282,
+      "F1_media": 0.2078
+    }
+  },
+  "baseline": {
+    "descripcion": "predecir siempre la clase mayoritaria (no incumplir)",
+    "exactitud_prueba": 0.8212,
+    "logloss_prueba": 0.4696
+  },
+  "graficos": {
+    "roc": {
+      "fpr": [
+        0.0,
+        0.0067,
+        0.0177,
+        0.0534,
+        0.0725,
+        0.0997,
+        0.1131,
+        0.1469,
+        0.167,
+        0.2848,
+        0.3418,
+        0.5131,
+        0.5975,
+        0.6874,
+        1.0
+      ],
+      "tpr": [
+        0.0,
+        0.0466,
+        0.0829,
+        0.2022,
+        0.246,
+        0.2973,
+        0.3113,
+        0.3663,
+        0.4007,
+        0.5834,
+        0.6477,
+        0.7689,
+        0.8201,
+        0.8882,
+        1.0
+      ],
+      "umbral": {
+        "valor": 0.25,
+        "fpr": 0.1469,
+        "tpr": 0.3663
+      }
+    },
+    "matriz_umbral_0_25": {
+      "tn": 4203,
+      "fp": 724,
+      "fn": 680,
+      "tp": 393
+    },
+    "deciles": {
+      "tasa_base": 0.1788,
+      "datos": [
+        {
+          "decil": 1,
+          "tasa_incumplio": 0.4283,
+          "prob_media": 0.488,
+          "casos": 600
+        },
+        {
+          "decil": 2,
+          "tasa_incumplio": 0.2633,
+          "prob_media": 0.2931,
+          "casos": 600
+        },
+        {
+          "decil": 3,
+          "tasa_incumplio": 0.2667,
+          "prob_media": 0.2304,
+          "casos": 600
+        },
+        {
+          "decil": 4,
+          "tasa_incumplio": 0.2067,
+          "prob_media": 0.197,
+          "casos": 600
+        },
+        {
+          "decil": 5,
+          "tasa_incumplio": 0.1233,
+          "prob_media": 0.132,
+          "casos": 600
+        },
+        {
+          "decil": 6,
+          "tasa_incumplio": 0.135,
+          "prob_media": 0.1269,
+          "casos": 600
+        },
+        {
+          "decil": 7,
+          "tasa_incumplio": 0.1417,
+          "prob_media": 0.1191,
+          "casos": 600
+        },
+        {
+          "decil": 8,
+          "tasa_incumplio": 0.085,
+          "prob_media": 0.0751,
+          "casos": 600
+        },
+        {
+          "decil": 9,
+          "tasa_incumplio": 0.0717,
+          "prob_media": 0.0618,
+          "casos": 600
+        },
+        {
+          "decil": 10,
+          "tasa_incumplio": 0.0667,
+          "prob_media": 0.0618,
+          "casos": 600
+        }
+      ]
+    },
+    "umbrales": {
+      "valores": [
+        {
+          "umbral": 0.025,
+          "marcados_pct": 100.0,
+          "detectados_pct": 100.0,
+          "precision_pct": 17.9
+        },
+        {
+          "umbral": 0.05,
+          "marcados_pct": 100.0,
+          "detectados_pct": 100.0,
+          "precision_pct": 17.9
+        },
+        {
+          "umbral": 0.075,
+          "marcados_pct": 72.3,
+          "detectados_pct": 88.8,
+          "precision_pct": 22.0
+        },
+        {
+          "umbral": 0.1,
+          "marcados_pct": 72.3,
+          "detectados_pct": 88.8,
+          "precision_pct": 22.0
+        },
+        {
+          "umbral": 0.125,
+          "marcados_pct": 55.9,
+          "detectados_pct": 76.9,
+          "precision_pct": 24.6
+        },
+        {
+          "umbral": 0.15,
+          "marcados_pct": 39.6,
+          "detectados_pct": 64.8,
+          "precision_pct": 29.2
+        },
+        {
+          "umbral": 0.175,
+          "marcados_pct": 39.6,
+          "detectados_pct": 64.8,
+          "precision_pct": 29.2
+        },
+        {
+          "umbral": 0.2,
+          "marcados_pct": 33.8,
+          "detectados_pct": 58.3,
+          "precision_pct": 30.9
+        },
+        {
+          "umbral": 0.225,
+          "marcados_pct": 33.8,
+          "detectados_pct": 58.3,
+          "precision_pct": 30.9
+        },
+        {
+          "umbral": 0.25,
+          "marcados_pct": 18.6,
+          "detectados_pct": 36.6,
+          "precision_pct": 35.2
+        },
+        {
+          "umbral": 0.275,
+          "marcados_pct": 14.8,
+          "detectados_pct": 31.1,
+          "precision_pct": 37.5
+        },
+        {
+          "umbral": 0.3,
+          "marcados_pct": 14.8,
+          "detectados_pct": 31.1,
+          "precision_pct": 37.5
+        },
+        {
+          "umbral": 0.325,
+          "marcados_pct": 13.5,
+          "detectados_pct": 29.7,
+          "precision_pct": 39.4
+        },
+        {
+          "umbral": 0.35,
+          "marcados_pct": 10.3,
+          "detectados_pct": 24.6,
+          "precision_pct": 42.5
+        },
+        {
+          "umbral": 0.375,
+          "marcados_pct": 10.3,
+          "detectados_pct": 24.6,
+          "precision_pct": 42.5
+        },
+        {
+          "umbral": 0.4,
+          "marcados_pct": 10.3,
+          "detectados_pct": 24.6,
+          "precision_pct": 42.5
+        },
+        {
+          "umbral": 0.425,
+          "marcados_pct": 8.0,
+          "detectados_pct": 20.2,
+          "precision_pct": 45.2
+        },
+        {
+          "umbral": 0.45,
+          "marcados_pct": 2.9,
+          "detectados_pct": 8.3,
+          "precision_pct": 50.6
+        },
+        {
+          "umbral": 0.475,
+          "marcados_pct": 2.9,
+          "detectados_pct": 8.3,
+          "precision_pct": 50.6
+        },
+        {
+          "umbral": 0.5,
+          "marcados_pct": 1.4,
+          "detectados_pct": 4.7,
+          "precision_pct": 60.2
+        },
+        {
+          "umbral": 0.525,
+          "marcados_pct": 1.4,
+          "detectados_pct": 4.7,
+          "precision_pct": 60.2
+        },
+        {
+          "umbral": 0.55,
+          "marcados_pct": 1.4,
+          "detectados_pct": 4.7,
+          "precision_pct": 60.2
+        },
+        {
+          "umbral": 0.575,
+          "marcados_pct": 1.4,
+          "detectados_pct": 4.7,
+          "precision_pct": 60.2
+        },
+        {
+          "umbral": 0.6,
+          "marcados_pct": 1.4,
+          "detectados_pct": 4.7,
+          "precision_pct": 60.2
+        }
+      ],
+      "elegido": 0.25
+    },
+    "auc_techo_teorico": 0.7388
+  },
+  "tiempo_entrenamiento_s": 1.77,
+  "archivo": "modelos/arbol_decision_incumplio.joblib",
+  "fecha_entrenamiento": "2026-12-07T03:10:58",
+  "versiones": {
+    "python": "3.12.10",
+    "scikit-learn": "1.7.2",
+    "numpy": "2.5.1",
+    "pandas": "2.3.2"
+  },
+  "semilla": 42
+}

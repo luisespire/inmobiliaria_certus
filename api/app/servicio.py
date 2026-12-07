@@ -21,7 +21,7 @@ UMBRAL_REVISION = 0.25           # desde aqui el cotizador pide revision
 UMBRAL_RECHAZO = 0.50            # desde aqui recomienda rechazar
 MES_ACTUAL = 35                  # ultimo mes de datos: diciembre 2026
 
-IDS = ["ridge_precio_m2", "boosting_precio", "logistica_incumplio", "kmeans_segmentos"]
+IDS = ["ridge_precio_m2", "boosting_precio", "logistica_incumplio", "arbol_decision_incumplio"]
 MODELOS = {}
 METADATA = {}
 SEGMENTOS = {}   # segmento de riesgo por regla de negocio (A, B, C) y sus cifras reales

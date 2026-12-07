@@ -1,5 +1,5 @@
 {
-  "fecha": "2026-12-07T02:54:08",
+  "fecha": "2026-12-07T03:10:58",
   "criterios": [
     {
       "modelo": "Ridge",
@@ -93,17 +93,45 @@
       "ok": true
     },
     {
-      "modelo": "K-Means (diagnóstico)",
-      "criterio": "Silhouette en prueba (informativo)",
-      "valor": 0.2163,
-      "tipo": "info",
+      "modelo": "Árbol de decisión",
+      "criterio": "AUC en prueba >= techo teórico - 0,05",
+      "valor": 0.6942,
+      "tipo": "gate",
       "ok": true
     },
     {
-      "modelo": "K-Means (diagnóstico)",
-      "criterio": "Silhouette bajo 0,25: los clientes no forman grupos naturales",
-      "valor": 0.2163,
-      "tipo": "info",
+      "modelo": "Árbol de decisión",
+      "criterio": "Log-pérdida en prueba menor a la línea base",
+      "valor": 0.4332,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Árbol de decisión",
+      "criterio": "El 10 % más riesgoso incumple >= 2 veces el promedio",
+      "valor": 2.3954,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Árbol de decisión",
+      "criterio": "Reglas legibles: no más de 16 hojas",
+      "valor": 14.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Árbol de decisión",
+      "criterio": "La matriz de confusión suma el total de prueba",
+      "valor": 6000.0,
+      "tipo": "gate",
+      "ok": true
+    },
+    {
+      "modelo": "Árbol de decisión",
+      "criterio": "AUC de validación cruzada: desviación <= 0,02",
+      "valor": 0.0126,
+      "tipo": "gate",
       "ok": true
     },
     {
@@ -142,7 +170,7 @@
       "ok": true
     },
     {
-      "modelo": "kmeans_segmentos",
+      "modelo": "arbol_decision_incumplio",
       "criterio": "Prueba de humo: predicciones finitas sobre 50 filas reales",
       "valor": 1.0,
       "tipo": "gate",

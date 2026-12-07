@@ -87,15 +87,15 @@
       ridge_precio_m2: ["Cumple", "aprobar"],
       boosting_precio: ["Cumple", "aprobar"],
       logistica_incumplio: ["Útil como filtro", "revisar"],
-      kmeans_segmentos: ["Descartado", "rechazar"],
+      arbol_decision_incumplio: ["Aceptable como reglas", "revisar"],
     };
 
     function errores(m) {
       const e = m.metricas.entrenamiento, p = m.metricas.prueba;
       if (m.id === "ridge_precio_m2") return [num(e.MAE, 1) + " S/ por m²", num(p.MAE, 1) + " S/ por m²", "Error medio (MAE)"];
       if (m.id === "boosting_precio") return [soles(e.MAE), soles(p.MAE), "Error medio (MAE)"];
-      if (m.id === "logistica_incumplio") return [num(e.logloss, 3), num(p.logloss, 3), "Log-pérdida (error; menor es mejor)"];
-      return [num(e.silhouette, 3), num(p.silhouette, 3), "Silhouette (calidad; mayor es mejor)"];
+      if (m.id === "logistica_incumplio" || m.id === "arbol_decision_incumplio") return [num(e.logloss, 3), num(p.logloss, 3), "Log-pérdida (error; menor es mejor)"];
+      return [soles(e.MAE), soles(p.MAE), "Error medio (MAE)"];
     }
 
     function tarjetaModelo(m) {
@@ -180,17 +180,6 @@
       const b = m.baseline || {};
       return html + "</table>" +
         `<p class="nota">Línea base (predecir siempre "pagará"): exactitud ${num(b.exactitud_prueba, 3)} y log-pérdida ${num(b.logloss_prueba, 3)}. La exactitud casi no mejora sobre esa línea base porque solo ${pct(b.exactitud_prueba !== undefined ? (1 - b.exactitud_prueba) * 100 : 0, 1)} de los clientes incumple: por eso el modelo se juzga con AUC, log-pérdida y los deciles, no con la exactitud.</p>`;
-    }
-
-    function tablaSegmentos(m) {
-      const k = m.seleccion_k ? Object.entries(m.seleccion_k.curva).map(([k, s]) => `k=${k}: ${num(s, 3)}`).join(" · ") : "";
-      const filas = m.perfil_segmentos.map((s) => `<tr>
-          <td>${s.segmento}</td><td class="num">${num(s.n_clientes, 0)}</td><td class="num">${soles(s.ingreso_mensual)}</td>
-          <td class="num">${pct(s.ratio_deuda * 100, 0)}</td><td class="num">${num(s.antiguedad_laboral, 1)}</td>
-          <td class="num">${num(s.atrasos_2_anios, 2)}</td><td class="num">${pct(s.carga * 100, 0)}</td></tr>`).join("");
-      return `<table><tr><th>Segmento</th><th class="num">Clientes</th><th class="num">Ingreso</th><th class="num">Deudas/ingreso</th>
-          <th class="num">Antigüedad (años)</th><th class="num">Atrasos</th><th class="num">Cuota/ingreso</th></tr>${filas}</table>
-        <p class="nota">Selección de k por silhouette: ${k}</p>`;
     }
 
     function caracteristicas(m) {
@@ -450,11 +439,11 @@
             `Cuanto más se acerque la curva a la esquina superior izquierda, mejor separa a los que incumplen de los que pagan. La diagonal es el azar.`,
             lienzo("g-roc"))}
         </div>
-        <div style="margin-top:18px">
+        ${m.coeficientes_estandarizados ? `<div style="margin-top:18px">
           ${bloque("Qué factores suben o bajan el riesgo",
             `Coeficientes con las variables estandarizadas, así que son comparables entre sí. Rojo: sube el riesgo. Verde: lo baja. Cuanto más largo el trazo, más pesa el factor.`,
             lienzo("g-coeficientes", 320), "ancho")}
-        </div>
+        </div>` : ""}
         <p class="nota">Umbral del cotizador: 0.25. Con 0.5 el modelo detecta muy pocos incumplidores (${pct(g.umbrales.valores.find((u) => u.umbral === 0.5).detectados_pct, 0)}), por eso el cotizador usa un umbral menor. Entrenamiento y prueba tienen AUC ${num(e.AUC, 3)} y ${num(p.AUC, 3)}: no hay sobreajuste relevante. El máximo posible (${num(g.auc_techo_teorico, 2)}) se calcula con la regla con que se simularon los datos, sin el azar final: ningún modelo con estas variables debería superarlo de forma sostenida.</p>`;
     }
 
@@ -513,6 +502,7 @@
         } },
       });
 
+      if (m.coeficientes_estandarizados) {
       const C = Object.entries(m.coeficientes_estandarizados).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
       nuevoGrafico("g-coeficientes", {
         type: "bar",
@@ -525,96 +515,35 @@
           x: { title: { display: true, text: "Efecto sobre el riesgo (positivo sube el riesgo; negativo lo baja)" } },
         } },
       });
+      }
     }
 
-    // ---------- K-Means ----------
-
-    function htmlKmeans(m) {
-      const S = m.graficos.silueta_por_k;
-      const sil = m.metricas.prueba.silhouette;
-      return `
-        <div class="grid-2">
-          ${bloque(`Con ${S.elegido} segmentos la separación es débil (silhouette ${num(sil, 2)})`,
-            `Silhouette mide qué tan separado está cada cliente de su grupo frente a los demás: sobre 0.5 los grupos son claros; entre 0.25 y 0.5, razonables; debajo de 0.25, los grupos se tocan. Elegimos el número de segmentos con el valor más alto.`,
-            lienzo("g-silueta"))}
-          ${bloque("Clientes en dos dimensiones: los segmentos se superponen en parte",
-            `Cada punto es un cliente de una muestra de 1 500. Como tienen cinco variables, usamos PCA para dibujarlos en dos dimensiones. Las X oscuras son el centro de cada segmento. Se recortan los extremos para ver el centro: los clientes muy atípicos quedan fuera del recuadro.`,
-            lienzo("g-componentes"))}
+    function htmlArbol(m) {
+      const imp = Object.entries(m.importancia_variables).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      return htmlLogistica(m) + `
+        <div class="grid-2" style="margin-top:18px">
+          ${bloque("Reglas que aprendió el árbol",
+            `Cada línea es una pregunta sobre un dato del cliente. Se lee de arriba hacia abajo: la clase 1 es "incumplirá" y la 0 es "pagará". Con ${m.hojas} hojas, cualquiera puede seguir la regla a mano.`,
+            `<pre class="reglas">${m.reglas.replace(/</g, "&lt;")}</pre>`, "ancho")}
         </div>
         <div style="margin-top:18px">
-          ${bloque("Perfil de cada segmento (más intenso = más riesgo)",
-            `Promedios de cada segmento. Las celdas más rojas son los segmentos con más deudas, más atrasos o cuota más alta frente al ingreso.`,
-            tablaPerfilCalor(m.perfil_segmentos), "ancho")}
+          ${bloque("Qué variables usa más el árbol",
+            `Importancia de cada variable: qué parte de la reducción de error le corresponde. Suma 100 %.`,
+            lienzo("g-importancia-arbol", 300), "ancho")}
         </div>`;
     }
 
-    function tablaPerfilCalor(perfil) {
-      const cols = [
-        ["ingreso_mensual", "Ingreso", (v) => soles(v), 1],
-        ["ratio_deuda", "Deudas / ingreso", (v) => pct(v * 100, 0), -1],
-        ["antiguedad_laboral", "Antigüedad (años)", (v) => num(v, 1), 1],
-        ["atrasos_2_anios", "Atrasos", (v) => num(v, 2), -1],
-        ["carga", "Cuota / ingreso", (v) => pct(v * 100, 0), -1],
-      ];
-      const rangos = Object.fromEntries(cols.map(([c]) => {
-        const vals = perfil.map((p) => p[c]);
-        return [c, [Math.min(...vals), Math.max(...vals)]];
-      }));
-      const celda = (p, [c, , fmt, sentido]) => {
-        const [mn, mx] = rangos[c];
-        const t = (p[c] - mn) / ((mx - mn) || 1);
-        const riesgo = sentido < 0 ? t : 1 - t;
-        return `<td class="num calor" style="background: rgba(159,58,56, ${(0.04 + 0.42 * riesgo).toFixed(2)})">${fmt(p[c])}</td>`;
-      };
-      const filas = perfil.map((p) => `<tr><td>Segmento ${p.segmento}</td><td class="num">${num(p.n_clientes, 0)}</td>
-        ${cols.map((col) => celda(p, col)).join("")}</tr>`).join("");
-      return `<table><tr><th>Segmento</th><th class="num">Clientes</th>
-        ${cols.map(([, nombre]) => `<th class="num">${nombre}</th>`).join("")}</tr>${filas}</table>`;
-    }
-
-    function dibujarKmeans(m) {
-      const S = m.graficos.silueta_por_k;
-      nuevoGrafico("g-silueta", {
+    function dibujarArbol(m) {
+      dibujarLogistica(m);
+      const I = Object.entries(m.importancia_variables).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      nuevoGrafico("g-importancia-arbol", {
         type: "bar",
         data: {
-          labels: S.k.map((k) => "k = " + k),
-          datasets: [
-            { label: "Silhouette promedio", data: S.silueta,
-              backgroundColor: S.k.map((k) => (k === S.elegido ? "#b8862a" : "#94a3b8")), borderRadius: 4 },
-            { label: "0.25: separación razonable", type: "line", data: S.k.map(() => 0.25),
-              borderColor: "#9f3a38", borderDash: [6, 4], borderWidth: 2, pointRadius: 0 },
-          ],
+          labels: I.map(([v]) => NOMBRE_VARIABLE[v] || v),
+          datasets: [{ label: "Importancia (%)", data: I.map(([, v]) => v * 100), backgroundColor: "#14213d", borderRadius: 3 }],
         },
-        options: { maintainAspectRatio: false, scales: {
-          y: { min: 0, max: 0.4, title: { display: true, text: "Silhouette (mayor es mejor)" } },
-        } },
-      });
-
-      const C = m.graficos.componentes;
-      const segmentos = [...new Set(C.segmento)].sort((a, b) => a - b);
-      // se recorta el 2 % de cada extremo para ver el centro, donde estan casi todos los clientes
-      const recorte = (valores) => {
-        const s = [...valores].sort((a, b) => a - b);
-        const q = (p) => s[Math.floor(p * (s.length - 1))];
-        const lo = q(0.02), hi = q(0.98), margen = (hi - lo) * 0.08;
-        return [lo - margen, hi + margen];
-      };
-      const [xmin, xmax] = recorte([...C.x, ...C.centros_x]);
-      const [ymin, ymax] = recorte([...C.y, ...C.centros_y]);
-      nuevoGrafico("g-componentes", {
-        type: "scatter",
-        data: { datasets: [
-          ...segmentos.map((s) => ({
-            label: "Segmento " + s,
-            data: C.x.map((x, i) => ({ x, y: C.y[i] })).filter((_, i) => C.segmento[i] === s),
-            backgroundColor: COLORES[s % COLORES.length] + "AA", borderColor: "transparent", pointRadius: 3,
-          })),
-          { label: "Centro del segmento", data: C.centros_x.map((x, i) => ({ x, y: C.centros_y[i] })),
-            pointStyle: "crossRot", pointRadius: 11, borderWidth: 3, borderColor: "#14213d", backgroundColor: "#14213d" },
-        ] },
-        options: { maintainAspectRatio: false, scales: {
-          x: { min: xmin, max: xmax, title: { display: true, text: `Componente 1 (${num(C.varianza_pct[0], 0)} % de la variación)` } },
-          y: { min: ymin, max: ymax, title: { display: true, text: `Componente 2 (${num(C.varianza_pct[1], 0)} % de la variación)` } },
+        options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: {
+          x: { beginAtZero: true, title: { display: true, text: "Importancia (%)" } },
         } },
       });
     }
@@ -625,6 +554,7 @@
       const p = m.metricas.prueba, e = m.metricas.entrenamiento;
       if (m.id === "ridge_precio_m2") return `<b>Cumple y es sólido.</b> El error relativo en prueba es ${pct(p.MAPE_pct, 2)}, y el piso por ruido del mercado es 0.8 %. El modelo ya no puede mejorar mucho sin datos nuevos, y su tendencia es correcta en los 8 distritos.`;
       if (m.id === "boosting_precio") return `<b>Cumple.</b> R² de ${num(p.R2, 3)} y ${pct(m.graficos.errores.dentro_10_pct, 1)} de las predicciones con error menor a 10 %. Hay una diferencia moderada entre entrenamiento (${soles(e.MAE)}) y prueba (${soles(p.MAE)}): es un leve sobreajuste, aceptable para este volumen de datos.`;
+      if (m.id === "arbol_decision_incumplio") return `<b>Aceptable como reglas, por debajo de la logística.</b> El árbol tiene AUC de ${num(p.AUC, 2)} en prueba y ${num(m.metricas.validacion_cruzada_5.AUC_media, 2)} en validación cruzada: la diferencia muestra que su resultado varía según los datos. Su valor es la lectura: ${m.hojas} reglas que el negocio puede aplicar y revisar a mano, algo que la logística no ofrece.`;
       if (m.id === "logistica_incumplio") {
         const cm = m.graficos.matriz_umbral_0_25, marcados = cm.fp + cm.tp, positivos = cm.fn + cm.tp, total = marcados + cm.tn + cm.fn;
         const captura = cm.tp / positivos * 100, precision = cm.tp / marcados * 100, marcadosPct = marcados / total * 100;
@@ -638,11 +568,11 @@
     function mostrarDetalle(m) {
       destruirGraficos();
       const metricas = (m.id === "ridge_precio_m2" || m.id === "boosting_precio") ? tablaRegresion(m)
-        : m.id === "logistica_incumplio" ? tablaClasificacion(m) : tablaSegmentos(m);
+        : tablaClasificacion(m);
       const extra = m.nota ? `<p class="nota">${m.nota}</p>` : "";
       const graficosHtml = m.id === "ridge_precio_m2" ? htmlRidge(m)
         : m.id === "boosting_precio" ? htmlBoosting(m)
-        : m.id === "logistica_incumplio" ? htmlLogistica(m) : htmlKmeans(m);
+        : m.id === "logistica_incumplio" ? htmlLogistica(m) : htmlArbol(m);
 
       document.getElementById("detalle").innerHTML = `
         <section class="seccion tarjeta" id="${m.id}-detalle">
@@ -665,7 +595,7 @@
       } else if (m.id === "ridge_precio_m2") dibujarRidge(m);
       else if (m.id === "boosting_precio") dibujarBoosting(m);
       else if (m.id === "logistica_incumplio") dibujarLogistica(m);
-      else dibujarKmeans(m);
+      else dibujarArbol(m);
 
       document.getElementById(m.id + "-detalle").scrollIntoView({ behavior: "smooth" });
     }

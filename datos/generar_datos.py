@@ -5,7 +5,7 @@ Tablas:
                         Target de Ridge (proyeccion de la tendencia).
   cotizaciones.csv      una fila por cotizacion con credito.
                         Targets: precio_cierre (Boosting) e incumplio (Regresion logistica).
-                        K-Means no usa target.
+                        (El arbol de decision usa el mismo target.)
 
 La regla de cada variable se define aqui primero; el ruido va despues.
 Semilla fija: el resultado es reproducible.

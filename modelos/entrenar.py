@@ -4,7 +4,7 @@ Modelos:
   1. ridge_precio_m2       Ridge        -> precio por m2 del distrito, con tendencia propia por distrito
   2. boosting_precio       Boosting     -> precio de cierre del inmueble
   3. logistica_incumplio   Regresion logistica -> probabilidad de incumplir
-  4. kmeans_segmentos      K-Means      -> diagnostico: ¿hay grupos naturales? (no lo usa el cotizador)
+  4. arbol_decision_incumplio  Arbol   -> reglas para identificar clientes que incumplen
   5. segmentos_riesgo      Regla        -> segmento A/B/C del cotizador, con incumplimiento real
 
 Uso (desde la carpeta modelos/):  python entrenar.py
@@ -20,16 +20,15 @@ import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.base import clone
-from sklearn.cluster import KMeans
 from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
-from sklearn.decomposition import PCA
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression, Ridge
+from sklearn.tree import DecisionTreeClassifier, export_text
 from sklearn.metrics import (accuracy_score, brier_score_loss, confusion_matrix, f1_score,
                              log_loss, mean_absolute_error, mean_squared_error, precision_score,
-                             r2_score, recall_score, roc_auc_score, roc_curve, silhouette_score)
+                             r2_score, recall_score, roc_auc_score, roc_curve)
 from sklearn.model_selection import (GridSearchCV, KFold, StratifiedKFold,
                                      cross_validate, train_test_split)
 from sklearn.pipeline import Pipeline
@@ -173,8 +172,8 @@ def entrenar_ridge(mercado):
                   .groupby("distrito")["e"].mean())
 
     metadata = {
-        "id": "ridge_precio_m2", "nombre": "Regresion Ridge", "familia": "Lineal",
-        "tarea": "Regresion: precio por m2 del distrito (proyeccion a 3 y 6 meses)",
+        "id": "ridge_precio_m2", "nombre": "Regresión Ridge", "familia": "Lineal",
+        "tarea": "Regresión: precio por m² del distrito (proyección a 3 y 6 meses)",
         "objetivo": "precio_m2", "tabla": "mercado_mensual.csv",
         "variables": columnas,
         "split": f"temporal: meses 0-{corte - 1} entrenamiento, {corte}-35 prueba",
@@ -196,7 +195,7 @@ def entrenar_ridge(mercado):
         "baseline": {"descripcion": "predecir el promedio del entrenamiento (sin mirar el mes ni el distrito)",
                      "MAE_prueba": round(float(mean_absolute_error(y_te, np.full(len(y_te), y_tr.mean()))), 2)},
         "nota": "La validacion cruzada es aleatoria y solo sirve de referencia; "
-                "la prueba temporal es la que mide la proyeccion.",
+                "la prueba temporal es la que mide la proyección.",
         "graficos": {
             "series": {"meses": list(range(total)), "meses_datos": meses_datos, "corte": corte,
                        "distritos": series},
@@ -248,7 +247,7 @@ def entrenar_boosting(cotizaciones):
 
     metadata = {
         "id": "boosting_precio", "nombre": "Boosting (Gradient Boosting)", "familia": "Boosting",
-        "tarea": "Regresion: precio de cierre del inmueble",
+        "tarea": "Regresión: precio de cierre del inmueble",
         "objetivo": "precio_cierre", "tabla": "cotizaciones.csv",
         "variables": columnas,
         "split": "aleatorio 70/30 (semilla 42)",
@@ -327,8 +326,8 @@ def entrenar_logistica(cotizaciones):
                          "precision_pct": round(detectados / max(int(marcado.sum()), 1) * 100, 1)})
 
     metadata = {
-        "id": "logistica_incumplio", "nombre": "Regresion logistica", "familia": "Lineal (clasificador)",
-        "tarea": "Clasificacion: probabilidad de que el cliente incumpla",
+        "id": "logistica_incumplio", "nombre": "Regresión logística", "familia": "Lineal (clasificador)",
+        "tarea": "Clasificación: probabilidad de que el cliente incumpla",
         "objetivo": "incumplio (0 o 1)", "tabla": "cotizaciones.csv",
         "variables": columnas,
         "split": "estratificado 70/30 (semilla 42)",
@@ -363,74 +362,95 @@ def entrenar_logistica(cotizaciones):
     return metadata
 
 
-# ---------- 4. K-Means: segmentos de clientes ----------
+# ---------- 4. Arbol de decision: reglas para incumplir ----------
 
-def entrenar_kmeans(cotizaciones):
+ETIQUETAS_VARIABLES = {
+    "ingreso_mensual": "ingreso mensual", "deudas_mensuales": "deudas mensuales",
+    "antiguedad_laboral": "antigüedad laboral", "atrasos_2_anios": "atrasos en 2 años",
+    "plazo_anios": "plazo", "cuota_mensual": "cuota", "carga": "carga (cuota/ingreso)",
+    "ratio_deuda": "ratio de deuda",
+}
+
+
+def graficos_clasificacion(y_te, prob_te):
+    """Curva ROC, matriz con el umbral 0,25, deciles de riesgo y compromiso entre umbrales."""
+    positivos = y_te.values == 1
+    fpr, tpr, _ = roc_curve(y_te, prob_te)
+    puntos = np.unique(np.linspace(0, len(fpr) - 1, 80).astype(int))
+    tn, fp, fn, tp = confusion_matrix(y_te, (prob_te >= 0.25).astype(int)).ravel()
+    deciles = []
+    for i, parte in enumerate(np.array_split(np.argsort(-prob_te), 10), start=1):
+        deciles.append({"decil": i, "tasa_incumplio": round(float(y_te.values[parte].mean()), 4),
+                        "prob_media": round(float(prob_te[parte].mean()), 4), "casos": int(len(parte))})
+    umbrales = []
+    for u in np.round(np.arange(0.025, 0.61, 0.025), 3):
+        marcado = prob_te >= u
+        detectados = int((marcado & positivos).sum())
+        umbrales.append({"umbral": float(u),
+                         "marcados_pct": round(float(marcado.mean()) * 100, 1),
+                         "detectados_pct": round(detectados / positivos.sum() * 100, 1),
+                         "precision_pct": round(detectados / max(int(marcado.sum()), 1) * 100, 1)})
+    return {
+        "roc": {"fpr": a_lista(fpr[puntos], 4), "tpr": a_lista(tpr[puntos], 4),
+                "umbral": {"valor": 0.25, "fpr": round(fp / (fp + tn), 4), "tpr": round(tp / (tp + fn), 4)}},
+        "matriz_umbral_0_25": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+        "deciles": {"tasa_base": round(float(y_te.mean()), 4), "datos": deciles},
+        "umbrales": {"valores": umbrales, "elegido": 0.25},
+    }
+
+
+def entrenar_arbol(cotizaciones):
     inicio = time.time()
-    columnas = ["ingreso_mensual", "ratio_deuda", "antiguedad_laboral", "atrasos_2_anios", "carga"]
-    X = cotizaciones[columnas]
-    X_tr, X_te = train_test_split(X, test_size=0.3, random_state=SEMILLA)
+    columnas = ["ingreso_mensual", "deudas_mensuales", "antiguedad_laboral",
+                "atrasos_2_anios", "plazo_anios", "cuota_mensual", "carga", "ratio_deuda"]
+    X, y = cotizaciones[columnas], cotizaciones["incumplio"]
+    X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.3, random_state=SEMILLA, stratify=y)
 
-    prep = Pipeline([("imp", SimpleImputer(strategy="median")), ("esc", StandardScaler())])
-    Xs_tr = prep.fit_transform(X_tr)
-    Xs_te = prep.transform(X_te)
+    pipe = Pipeline([("imp", SimpleImputer(strategy="median")),
+                     ("modelo", DecisionTreeClassifier(random_state=SEMILLA))])
+    cv = StratifiedKFold(5, shuffle=True, random_state=SEMILLA)
+    # Profundidad maxima 4 (hasta 16 hojas): con mas niveles las reglas dejan de leerse en clase.
+    busqueda = GridSearchCV(pipe, {"modelo__max_depth": [2, 3, 4],
+                                   "modelo__min_samples_leaf": [50, 100, 200, 400]},
+                            cv=cv, scoring="neg_log_loss")
+    busqueda.fit(X_tr, y_tr)
+    modelo = busqueda.best_estimator_
+    cv_res = cross_validate(modelo, X_tr, y_tr, cv=cv, scoring=["roc_auc", "recall", "f1"])
+    arbol = modelo.named_steps["modelo"]
+    reglas = export_text(arbol, feature_names=[ETIQUETAS_VARIABLES[c] for c in columnas], decimals=3)
+    importancia = dict(zip(columnas, arbol.feature_importances_.round(4).tolist()))
 
-    rng = np.random.default_rng(SEMILLA)
-    muestra = rng.choice(len(Xs_tr), size=4000, replace=False)
-    curva = {}
-    for k in range(2, 9):
-        km_k = KMeans(n_clusters=k, n_init=10, random_state=SEMILLA).fit(Xs_tr)
-        curva[k] = round(float(silhouette_score(Xs_tr[muestra], km_k.labels_[muestra])), 4)
-    k_optimo = max(curva, key=curva.get)
-
-    km = KMeans(n_clusters=k_optimo, n_init=10, random_state=SEMILLA).fit(Xs_tr)
-    etiquetas_te = km.predict(Xs_te)
-    muestra_te = rng.choice(len(Xs_te), size=min(4000, len(Xs_te)), replace=False)
-    sil_te = silhouette_score(Xs_te[muestra_te], etiquetas_te[muestra_te])
-
-    perfil = X_tr.assign(segmento=km.labels_).groupby("segmento")[columnas].mean().round(2)
-    tamanos = pd.Series(km.labels_).value_counts().sort_index()
-    perfil["n_clientes"] = tamanos.values
-    modelo = Pipeline([("prep", prep), ("modelo", km)])
-
-    # Graficos: los clientes en dos dimensiones (PCA) con los centros de cada segmento.
-    pca = PCA(n_components=2, random_state=SEMILLA).fit(Xs_tr)
-    idx = np.random.default_rng(SEMILLA).choice(len(Xs_tr), size=1500, replace=False)
-    proyeccion = pca.transform(Xs_tr[idx])
-    centros = pca.transform(km.cluster_centers_)
+    prob_tr = modelo.predict_proba(X_tr)[:, 1]
+    prob_te = modelo.predict_proba(X_te)[:, 1]
+    graficos = graficos_clasificacion(y_te, prob_te)
 
     metadata = {
-        "id": "kmeans_segmentos", "nombre": "K-Means", "familia": "Clustering (sin objetivo)",
-        "tarea": "Diagnostico: ¿hay grupos naturales en el perfil financiero? (no se usa en el cotizador)",
-        "objetivo": "ninguno (no supervisado)", "tabla": "cotizaciones.csv",
+        "id": "arbol_decision_incumplio", "nombre": "Árbol de decisión", "familia": "Árboles (clasificador con reglas)",
+        "tarea": "Clasificación: reglas para identificar clientes que incumplen",
+        "objetivo": "incumplio (0 o 1)", "tabla": "cotizaciones.csv",
         "variables": columnas,
-        "split": "aleatorio 70/30 (semilla 42)",
+        "split": "estratificado 70/30 (semilla 42)",
         "n_entrenamiento": len(X_tr), "n_prueba": len(X_te),
-        "hiperparametros": {"n_clusters": int(k_optimo), "n_init": 10},
-        "seleccion_k": {"criterio": "silhouette maximo sobre una muestra", "curva": curva},
+        "hiperparametros": {"max_depth": busqueda.best_params_["modelo__max_depth"],
+                            "min_samples_leaf": busqueda.best_params_["modelo__min_samples_leaf"]},
+        "hojas": int(arbol.get_n_leaves()),
+        "importancia_variables": importancia,
+        "reglas": reglas,
         "metricas": {
-            "entrenamiento": redondear({"silhouette": curva[k_optimo],
-                                        "inercia_por_muestra": -km.score(Xs_tr) / len(Xs_tr)}),
-            "prueba": redondear({"silhouette": sil_te,
-                                 "inercia_por_muestra": -km.score(Xs_te) / len(Xs_te)}),
+            "entrenamiento": metricas_clasificacion(y_tr, prob_tr),
+            "prueba": metricas_clasificacion(y_te, prob_te),
+            "validacion_cruzada_5": redondear({
+                "AUC_media": cv_res["test_roc_auc"].mean(), "AUC_desv": cv_res["test_roc_auc"].std(),
+                "recall_media": cv_res["test_recall"].mean(), "F1_media": cv_res["test_f1"].mean(),
+            }),
         },
-        "perfil_segmentos": perfil.reset_index().to_dict(orient="records"),
-        "graficos": {
-            "silueta_por_k": {"k": list(curva.keys()), "silueta": list(curva.values()),
-                              "elegido": int(k_optimo)},
-            "componentes": {
-                "x": a_lista(proyeccion[:, 0], 3), "y": a_lista(proyeccion[:, 1], 3),
-                "segmento": km.labels_[idx].tolist(),
-                "centros_x": a_lista(centros[:, 0], 3), "centros_y": a_lista(centros[:, 1], 3),
-                "varianza_pct": [round(float(v) * 100, 1) for v in pca.explained_variance_ratio_],
-            },
-        },
-        "nota": "Diagnostico, no es el segmento del cotizador. Silhouette bajo (menos de 0,25) indica "
-                "que los clientes no forman grupos naturales: cualquier particion es un corte. Por eso "
-                "el segmento del cotizador es una regla de negocio (segmentos_riesgo.json).",
+        "baseline": {"descripcion": "predecir siempre la clase mayoritaria (no incumplir)",
+                     "exactitud_prueba": round(float(1 - y_te.mean()), 4),
+                     "logloss_prueba": round(float(log_loss(y_te, np.full(len(y_te), y_tr.mean()))), 4)},
+        "graficos": {**graficos, "auc_techo_teorico": techo_teorico_auc()},
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
-    guardar("kmeans_segmentos", modelo, metadata)
+    guardar("arbol_decision_incumplio", modelo, metadata)
     return metadata
 
 
@@ -439,8 +459,8 @@ def entrenar_kmeans(cotizaciones):
 NOMBRES_SEGMENTO = {"A": "Riesgo bajo", "B": "Riesgo medio", "C": "Riesgo alto"}
 REGLAS_SEGMENTO = {
     "A": "Cuota de hasta 25 % del ingreso y sin atrasos",
-    "B": "Cuota de mas de 25 % hasta 35 %, o un atraso",
-    "C": "Cuota de mas de 35 %, o dos o mas atrasos",
+    "B": "Cuota de más de 25 % hasta 35 %, o un atraso",
+    "C": "Cuota de más de 35 %, o dos o más atrasos",
 }
 
 
@@ -478,7 +498,7 @@ def entrenar_segmentos_riesgo(cotizaciones):
                    "A": "resto de casos"},
         "ingreso_completado": {"clientes": faltan_ingreso, "mediana_usada": round(mediana_ingreso, 0)},
         "segmentos": segmentos,
-        "nota": "Los segmentos no salen de un algoritmo: la regla se fija con los limites del "
+        "nota": "Los segmentos no salen de un algoritmo: la regla se fija con los límites del "
                 "negocio (25 % y 35 % de cuota sobre ingreso, y los atrasos). A los clientes sin "
                 "ingreso registrado se les completa el ingreso con la mediana. Se comprueba que el "
                 "incumplimiento real sube de A a C.",
@@ -504,7 +524,7 @@ def main():
         entrenar_ridge(mercado),
         entrenar_boosting(cotizaciones),
         entrenar_logistica(cotizaciones),
-        entrenar_kmeans(cotizaciones),
+        entrenar_arbol(cotizaciones),
     ]
     segmentos = entrenar_segmentos_riesgo(cotizaciones)
     for s in segmentos["segmentos"]:
