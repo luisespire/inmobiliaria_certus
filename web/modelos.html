@@ -120,39 +120,15 @@
     }
 
     function tarjetaModelo(m) {
-      const [entrena, prueba, nombreError] = errores(m);
-      const hp = Object.entries(m.hiperparametros).map(([k, v]) => `${k} = ${v}`).join(" · ");
       const a = document.createElement("a");
       a.href = "#" + m.id;
       a.className = "tarjeta modelo";
       a.dataset.texto = `${m.nombre} ${m.familia} ${m.tarea}`.toLowerCase();
       a.innerHTML = `
-        <div class="etiqueta"></div>
         <h2></h2>
-        <div class="pct-error" style="font-size:20px;font-weight:700;margin:2px 0 8px"></div>
-        <div style="margin-bottom:8px"><span class="insignia"></span></div>
-        <div class="tarea"></div>
-        <div class="par">
-          <div><div class="etiqueta">Error de entrenamiento</div><div class="valor-grande"></div></div>
-          <div><div class="etiqueta">Error de prueba</div><div class="valor-grande"></div></div>
-        </div>
-        <div class="caracteristicas">
-          <b>Variables:</b> ${m.variables.length} · <b>Datos de prueba:</b> ${num(m.n_prueba, 0)}<br>
-          <b>Hiperparámetros:</b> <span class="hp"></span>
-          <div class="nota" style="margin-top:6px">${nombreError}</div>
-        </div>`;
-      a.querySelector(".etiqueta").textContent = m.familia;
-      const [textoVeredicto, claseVeredicto] = VEREDICTO_CORTO[m.id];
-      const insignia = a.querySelector(".insignia");
-      insignia.textContent = textoVeredicto;
-      insignia.classList.add(claseVeredicto);
+        <div class="pct-error" style="font-size:20px;font-weight:700;margin:2px 0 8px"></div>`;
       a.querySelector("h2").textContent = m.nombre;
       a.querySelector(".pct-error").innerHTML = lineaExactitud(m);
-      a.querySelector(".tarea").textContent = m.tarea;
-      const valores = a.querySelectorAll(".valor-grande");
-      valores[0].textContent = entrena;
-      valores[1].textContent = prueba;
-      a.querySelector(".hp").textContent = hp;
       return a;
     }
 
