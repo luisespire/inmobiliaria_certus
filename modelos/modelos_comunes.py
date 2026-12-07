@@ -34,3 +34,14 @@ def agregar_estacionalidad(df):
     df["sen_mes"] = np.sin(2 * np.pi * mes / 12)
     df["cos_mes"] = np.cos(2 * np.pi * mes / 12)
     return df
+
+
+def agregar_tendencia_distrito(df):
+    """Una columna por distrito: el mes solo cuenta para ese distrito.
+
+    Asi cada zona tiene su propia pendiente (Miraflores sube mas rapido que Callao).
+    """
+    df = df.copy()
+    for distrito in DISTRITOS:
+        df[f"t_{distrito}"] = np.where(df["distrito"] == distrito, df["mes_index"], 0.0)
+    return df

@@ -20,24 +20,26 @@
   "n_prueba": 6000,
   "hiperparametros": {
     "learning_rate": 0.05,
-    "max_iter": 300,
+    "max_iter": 600,
     "max_leaf_nodes": 31
   },
   "metricas": {
     "entrenamiento": {
       "MAE": 14759.1402,
       "RMSE": 22658.8695,
-      "R2": 0.9949
+      "R2": 0.9949,
+      "MAPE_pct": 2.7009
     },
     "prueba": {
       "MAE": 16779.8283,
       "RMSE": 25415.9952,
-      "R2": 0.9934
+      "R2": 0.9934,
+      "MAPE_pct": 3.0383
     },
     "validacion_cruzada_5": {
-      "MAE_media": 17146.6117,
-      "MAE_desv": 511.7032,
-      "R2_media": 0.9925,
+      "MAE_media": 17115.2938,
+      "MAE_desv": 547.3512,
+      "R2_media": 0.9926,
       "R2_desv": 0.0014
     }
   },
@@ -47,7 +49,6 @@
   },
   "graficos": {
     "dispersion": {
-      "titulo": "Precio de cierre en prueba: real vs. predicho",
       "real": [
         268500.0,
         534200.0,
@@ -852,11 +853,120 @@
         1019594.0,
         105163.0
       ]
+    },
+    "errores": {
+      "inicios": [
+        -20,
+        -19,
+        -18,
+        -17,
+        -16,
+        -15,
+        -14,
+        -13,
+        -12,
+        -11,
+        -10,
+        -9,
+        -8,
+        -7,
+        -6,
+        -5,
+        -4,
+        -3,
+        -2,
+        -1,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "conteo": [
+        9,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        7,
+        3,
+        8,
+        15,
+        35,
+        48,
+        90,
+        172,
+        295,
+        415,
+        532,
+        614,
+        643,
+        640,
+        631,
+        541,
+        406,
+        276,
+        215,
+        133,
+        115,
+        55,
+        37,
+        22,
+        15,
+        13,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        10
+      ],
+      "dentro_10_pct": 98.5
+    },
+    "importancia": {
+      "variables": [
+        "m2",
+        "distrito",
+        "antiguedad_inmueble",
+        "mes_index",
+        "cochera",
+        "habitaciones",
+        "piso",
+        "banos"
+      ],
+      "aumento_error_soles": [
+        263088.0,
+        187305.0,
+        21419.0,
+        6412.0,
+        4226.0,
+        3579.0,
+        2524.0,
+        6.0
+      ]
     }
   },
-  "tiempo_entrenamiento_s": 20.37,
+  "tiempo_entrenamiento_s": 91.45,
   "archivo": "modelos/boosting_precio.joblib",
-  "fecha_entrenamiento": "2026-12-07T01:28:20",
+  "fecha_entrenamiento": "2026-12-07T02:03:39",
   "versiones": {
     "python": "3.12.10",
     "scikit-learn": "1.7.2",

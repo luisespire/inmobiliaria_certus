@@ -11,7 +11,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent.parent                       # carpeta inmobiliaria-cotizador/
 CARPETA_MODELOS = RAIZ / "modelos" / "salida"
 sys.path.insert(0, str(RAIZ / "modelos"))
-from modelos_comunes import agregar_derivadas, limpiar_cotizaciones  # noqa: E402
+from modelos_comunes import agregar_derivadas, agregar_tendencia_distrito  # noqa: E402
 
 # Supuestos del negocio ficticio
 TASA_ANUAL = 0.10
@@ -50,6 +50,7 @@ def precio_m2(distrito, mes_index):
         "cos_mes": np.cos(2 * np.pi * mes / 12),
         "distrito": distrito,
     }])
+    X = agregar_tendencia_distrito(X)          # misma transformacion que en el entrenamiento
     return float(MODELOS["ridge_precio_m2"].predict(X)[0])
 
 

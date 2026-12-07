@@ -3,9 +3,10 @@
     "nombre": "Regresion Ridge",
     "tarea": "Regresion: precio por m2 del distrito (proyeccion a 3 y 6 meses)",
     "prueba": {
-      "MAE": 105.0135,
-      "RMSE": 123.4928,
-      "R2": 0.9853
+      "MAE": 46.3474,
+      "RMSE": 55.5494,
+      "R2": 0.997,
+      "MAPE_pct": 1.127
     }
   },
   "boosting_precio": {
@@ -14,19 +15,21 @@
     "prueba": {
       "MAE": 16779.8283,
       "RMSE": 25415.9952,
-      "R2": 0.9934
+      "R2": 0.9934,
+      "MAPE_pct": 3.0383
     }
   },
   "logistica_incumplio": {
     "nombre": "Regresion logistica",
     "tarea": "Clasificacion: probabilidad de que el cliente incumpla",
     "prueba": {
-      "exactitud": 0.827,
-      "precision": 0.5888,
-      "recall": 0.1081,
-      "F1": 0.1827,
-      "AUC": 0.7313,
-      "Brier": 0.1295
+      "exactitud": 0.8263,
+      "precision": 0.5695,
+      "recall": 0.1184,
+      "F1": 0.196,
+      "AUC": 0.7312,
+      "Brier": 0.1295,
+      "logloss": 0.4163
     }
   },
   "kmeans_segmentos": {

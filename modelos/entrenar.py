@@ -1,7 +1,7 @@
 """Entrena los cuatro modelos de la inmobiliaria y guarda modelo, metadata y resumen.
 
 Modelos:
-  1. ridge_precio_m2       Ridge        -> precio por m2 del distrito, proyeccion temporal
+  1. ridge_precio_m2       Ridge        -> precio por m2 del distrito, con tendencia propia por distrito
   2. boosting_precio       Boosting     -> precio de cierre del inmueble
   3. logistica_incumplio   Regresion logistica -> probabilidad de incumplir
   4. kmeans_segmentos      K-Means      -> segmentos de clientes (sin objetivo)
@@ -18,20 +18,24 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
+from sklearn.base import clone
 from sklearn.cluster import KMeans
-from sklearn.compose import ColumnTransformer
+from sklearn.compose import ColumnTransformer, TransformedTargetRegressor
+from sklearn.decomposition import PCA
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
+from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (accuracy_score, brier_score_loss, confusion_matrix, f1_score,
-                             mean_absolute_error, mean_squared_error, precision_score,
+                             log_loss, mean_absolute_error, mean_squared_error, precision_score,
                              r2_score, recall_score, roc_auc_score, roc_curve, silhouette_score)
 from sklearn.model_selection import (GridSearchCV, KFold, StratifiedKFold,
                                      cross_validate, train_test_split)
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from modelos_comunes import agregar_derivadas, agregar_estacionalidad, limpiar_cotizaciones
+from modelos_comunes import (DISTRITOS, agregar_derivadas, agregar_estacionalidad,
+                             agregar_tendencia_distrito, limpiar_cotizaciones)
 
 SEMILLA = 42
 AQUI = Path(__file__).resolve().parent
@@ -53,10 +57,12 @@ def a_lista(valores, decimales=2):
 
 
 def metricas_regresion(y, pred):
+    y, pred = np.asarray(y, dtype=float), np.asarray(pred, dtype=float)
     return redondear({
         "MAE": mean_absolute_error(y, pred),
         "RMSE": np.sqrt(mean_squared_error(y, pred)),
         "R2": r2_score(y, pred),
+        "MAPE_pct": np.mean(np.abs(pred - y) / np.abs(y)) * 100,   # error relativo medio, en %
     })
 
 
@@ -69,7 +75,23 @@ def metricas_clasificacion(y, prob):
         "F1": f1_score(y, pred),
         "AUC": roc_auc_score(y, prob),
         "Brier": brier_score_loss(y, prob),
+        "logloss": log_loss(y, prob),
     })
+
+
+def techo_teorico_auc():
+    """AUC maximo que se puede alcanzar con estas variables.
+
+    Usa la regla con que se simularon los datos, SIN el azar final. No se usa para entrenar:
+    es una referencia para juzgar el modelo.
+    """
+    ruta = DATOS / "cotizaciones_limpias_referencia.csv"
+    if not ruta.exists():
+        return None
+    ref = agregar_derivadas(pd.read_csv(ruta))
+    z = (-1.5 + 6.0 * (ref["carga"] - 0.35) + 2.0 * ref["ratio_deuda"]
+         + 0.45 * ref["atrasos_2_anios"] - 0.06 * ref["antiguedad_laboral"])
+    return round(float(roc_auc_score(ref["incumplio"], z)), 4)
 
 
 def versiones():
@@ -92,18 +114,26 @@ def guardar(id_modelo, modelo, metadata):
 
 def entrenar_ridge(mercado):
     inicio = time.time()
-    columnas = ["mes_index", "sen_mes", "cos_mes", "distrito"]
     corte = 26                                  # meses 0-25 para entrenar (70 %), 26-35 para probar (30 %)
+    tendencias = [f"t_{d}" for d in DISTRITOS]  # una pendiente por distrito
+    entradas_num = ["mes_index", "sen_mes", "cos_mes"] + tendencias
+    columnas = entradas_num + ["distrito"]
+
+    mercado = agregar_tendencia_distrito(mercado)
     tr = mercado[mercado.mes_index < corte]
     te = mercado[mercado.mes_index >= corte]
 
     prep = ColumnTransformer([
-        ("num", StandardScaler(), ["mes_index", "sen_mes", "cos_mes"]),
+        ("num", StandardScaler(), entradas_num),
         ("cat", OneHotEncoder(handle_unknown="ignore"), ["distrito"]),
     ])
-    pipe = Pipeline([("prep", prep), ("modelo", Ridge())])
+    # El precio crece de forma exponencial: se modela su logaritmo, donde la tendencia es una recta.
+    # TransformedTargetRegressor vuelve a dejar la prediccion en soles por m2.
+    pipe = TransformedTargetRegressor(
+        regressor=Pipeline([("prep", prep), ("modelo", Ridge())]),
+        func=np.log, inverse_func=np.exp)
     cv = KFold(5, shuffle=True, random_state=SEMILLA)
-    busqueda = GridSearchCV(pipe, {"modelo__alpha": [0.01, 0.1, 1, 10, 100]},
+    busqueda = GridSearchCV(pipe, {"regressor__modelo__alpha": [0.0001, 0.001, 0.01, 0.1, 1, 10, 100]},
                             cv=cv, scoring="neg_mean_absolute_error")
     busqueda.fit(tr[columnas], tr["precio_m2"])
     modelo = busqueda.best_estimator_
@@ -116,24 +146,29 @@ def entrenar_ridge(mercado):
     cv_res = cross_validate(modelo, tr[columnas], y_tr, cv=cv,
                             scoring=["neg_mean_absolute_error", "r2"])
 
-    # Graficos: promedio mensual real vs. modelo, y dispersion en prueba.
-    serie = pd.concat([tr.assign(prediccion=p_tr), te.assign(prediccion=p_te)]) \
-        .groupby("mes_index")[["precio_m2", "prediccion"]].mean()
-    muestra_te = te.assign(prediccion=p_te).sample(min(300, len(te)), random_state=SEMILLA)
-    graficos = {
-        "serie_mensual": {
-            "titulo": "Precio por m² promedio de todos los distritos",
-            "meses": serie.index.astype(int).tolist(),
-            "real": a_lista(serie["precio_m2"], 1),
-            "predicho": a_lista(serie["prediccion"], 1),
-            "corte": corte,
-        },
-        "dispersion": {
-            "titulo": "Precio por m² en prueba: real vs. predicho",
-            "real": a_lista(muestra_te["precio_m2"], 1),
-            "predicho": a_lista(muestra_te["prediccion"], 1),
-        },
-    }
+    # El modelo que se guarda (y que usa el cotizador para proyectar) se reentrena con los 36 meses:
+    # asi la proyeccion parte del dato mas reciente. Las metricas de prueba siguen siendo las del
+    # modelo entrenado solo con los meses 0-25, que nunca vio la prueba.
+    modelo_final = clone(modelo).fit(mercado[columnas], mercado["precio_m2"])
+
+    # Graficos: serie real vs. modelo en cada distrito (ajuste y prueba, y 6 meses de proyeccion).
+    meses_datos = int(mercado.mes_index.max()) + 1
+    total = meses_datos + 6
+    rejilla = pd.DataFrame([{"distrito": d, "mes_index": m} for d in DISTRITOS for m in range(total)])
+    rejilla = agregar_tendencia_distrito(agregar_estacionalidad(rejilla))
+    rejilla["prueba"] = modelo.predict(rejilla[columnas])            # entrenado con meses 0-25
+    rejilla["proyeccion"] = modelo_final.predict(rejilla[columnas])  # entrenado con meses 0-35
+    real = mercado.set_index(["distrito", "mes_index"])["precio_m2"]
+    series = {}
+    for d in DISTRITOS:
+        r = rejilla[rejilla.distrito == d].sort_values("mes_index")
+        series[d] = {
+            "real": [round(float(real[(d, m)]), 1) if (d, m) in real.index else None for m in range(total)],
+            "modelo": a_lista(r["prueba"], 1),
+            "proyeccion": a_lista(r["proyeccion"], 1),
+        }
+    error_dist = (te.assign(e=np.abs(p_te - y_te.values) / y_te.values * 100)
+                  .groupby("distrito")["e"].mean())
 
     metadata = {
         "id": "ridge_precio_m2", "nombre": "Regresion Ridge", "familia": "Lineal",
@@ -142,7 +177,9 @@ def entrenar_ridge(mercado):
         "variables": columnas,
         "split": f"temporal: meses 0-{corte - 1} entrenamiento, {corte}-35 prueba",
         "n_entrenamiento": len(tr), "n_prueba": len(te),
-        "hiperparametros": {"alpha": busqueda.best_params_["modelo__alpha"]},
+        "hiperparametros": {"alpha": busqueda.best_params_["regressor__modelo__alpha"]},
+        "modelo_de_tendencia": "logaritmo del precio, con una pendiente por distrito (mes x distrito) y estacionalidad",
+        "modelo_guardado": "reentrenado con los 36 meses; las metricas de prueba son del modelo de meses 0-25",
         "metricas": {
             "entrenamiento": metricas_regresion(y_tr, p_tr),
             "prueba": metricas_regresion(y_te, p_te),
@@ -154,14 +191,21 @@ def entrenar_ridge(mercado):
                 "R2_desv": cv_res["test_r2"].std(),
             }),
         },
-        "baseline": {"descripcion": "predecir el promedio del entrenamiento",
+        "baseline": {"descripcion": "predecir el promedio del entrenamiento (sin mirar el mes ni el distrito)",
                      "MAE_prueba": round(float(mean_absolute_error(y_te, np.full(len(y_te), y_tr.mean()))), 2)},
         "nota": "La validacion cruzada es aleatoria y solo sirve de referencia; "
                 "la prueba temporal es la que mide la proyeccion.",
-        "graficos": graficos,
+        "graficos": {
+            "series": {"meses": list(range(total)), "meses_datos": meses_datos, "corte": corte,
+                       "distritos": series},
+            "error_por_distrito": {"distritos": error_dist.index.tolist(),
+                                   "error_pct": a_lista(error_dist.values, 2)},
+            # Si solo hubiera ruido mensual de 1 %, el error relativo medio seria 1 % x sqrt(2/pi) = 0,8 %.
+            "error_minimo_por_ruido_pct": 0.8,
+        },
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
-    guardar("ridge_precio_m2", modelo, metadata)
+    guardar("ridge_precio_m2", modelo_final, metadata)
     return metadata
 
 
@@ -183,23 +227,22 @@ def entrenar_boosting(cotizaciones):
     pipe = Pipeline([("prep", prep), ("modelo", HistGradientBoostingRegressor(random_state=SEMILLA))])
     cv = KFold(5, shuffle=True, random_state=SEMILLA)
     busqueda = GridSearchCV(pipe, {
-        "modelo__learning_rate": [0.05, 0.1],
-        "modelo__max_iter": [150, 300],
-        "modelo__max_leaf_nodes": [15, 31],
+        "modelo__learning_rate": [0.02, 0.05, 0.1],
+        "modelo__max_iter": [150, 300, 600],
+        "modelo__max_leaf_nodes": [15, 31, 63],
     }, cv=cv, scoring="neg_mean_absolute_error")
     busqueda.fit(X_tr, y_tr)
     modelo = busqueda.best_estimator_
     cv_res = cross_validate(modelo, X_tr, y_tr, cv=cv, scoring=["neg_mean_absolute_error", "r2"])
 
+    # Graficos: dispersion, distribucion del error porcentual e importancia de variables.
     p_te = modelo.predict(X_te)
+    error_pct = (p_te - y_te.values) / y_te.values * 100
+    conteo, bordes = np.histogram(np.clip(error_pct, -19.9, 19.9), bins=np.arange(-20, 21, 1))
     idx = np.random.default_rng(SEMILLA).choice(len(X_te), size=400, replace=False)
-    graficos = {
-        "dispersion": {
-            "titulo": "Precio de cierre en prueba: real vs. predicho",
-            "real": a_lista(y_te.values[idx], 0),
-            "predicho": a_lista(p_te[idx], 0),
-        },
-    }
+    imp = permutation_importance(modelo, X_te, y_te, n_repeats=5, random_state=SEMILLA,
+                                 scoring="neg_mean_absolute_error")
+    orden = pd.Series(imp.importances_mean, index=columnas).sort_values(ascending=False)
 
     metadata = {
         "id": "boosting_precio", "nombre": "Boosting (Gradient Boosting)", "familia": "Boosting",
@@ -211,7 +254,7 @@ def entrenar_boosting(cotizaciones):
         "hiperparametros": {k.replace("modelo__", ""): v for k, v in busqueda.best_params_.items()},
         "metricas": {
             "entrenamiento": metricas_regresion(y_tr, modelo.predict(X_tr)),
-            "prueba": metricas_regresion(y_te, modelo.predict(X_te)),
+            "prueba": metricas_regresion(y_te, p_te),
             "validacion_cruzada_5": redondear({
                 "MAE_media": -cv_res["test_neg_mean_absolute_error"].mean(),
                 "MAE_desv": cv_res["test_neg_mean_absolute_error"].std(),
@@ -221,7 +264,13 @@ def entrenar_boosting(cotizaciones):
         },
         "baseline": {"descripcion": "predecir el promedio del entrenamiento",
                      "MAE_prueba": round(float(mean_absolute_error(y_te, np.full(len(y_te), y_tr.mean()))), 2)},
-        "graficos": graficos,
+        "graficos": {
+            "dispersion": {"real": a_lista(y_te.values[idx], 0), "predicho": a_lista(p_te[idx], 0)},
+            "errores": {"inicios": bordes[:-1].astype(int).tolist(), "conteo": conteo.tolist(),
+                        "dentro_10_pct": round(float((np.abs(error_pct) <= 10).mean() * 100), 1)},
+            "importancia": {"variables": orden.index.tolist(),
+                            "aumento_error_soles": a_lista(orden.values, 0)},
+        },
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
     guardar("boosting_precio", modelo, metadata)
@@ -239,27 +288,41 @@ def entrenar_logistica(cotizaciones):
 
     pipe = Pipeline([("imp", SimpleImputer(strategy="median")),
                      ("esc", StandardScaler()),
-                     ("modelo", LogisticRegression(max_iter=2000))])
+                     ("modelo", LogisticRegression(max_iter=3000))])
     cv = StratifiedKFold(5, shuffle=True, random_state=SEMILLA)
-    busqueda = GridSearchCV(pipe, {"modelo__C": [0.01, 0.1, 1, 10]}, cv=cv, scoring="roc_auc")
+    # Se elige C por log-perdida: el cotizador usa la probabilidad con un umbral, asi que importa
+    # que la probabilidad este bien calibrada, no solo que ordene bien.
+    busqueda = GridSearchCV(pipe, {"modelo__C": [0.001, 0.01, 0.1, 1, 10]}, cv=cv,
+                            scoring="neg_log_loss")
     busqueda.fit(X_tr, y_tr)
     modelo = busqueda.best_estimator_
     cv_res = cross_validate(modelo, X_tr, y_tr, cv=cv, scoring=["roc_auc", "recall", "f1"])
     coeficientes = dict(zip(columnas, modelo.named_steps["modelo"].coef_[0].round(4).tolist()))
 
+    prob_tr = modelo.predict_proba(X_tr)[:, 1]
     prob_te = modelo.predict_proba(X_te)[:, 1]
+    positivos = y_te.values == 1
+
+    # Curva ROC y matriz de confusion con el umbral del cotizador (0,25)
     fpr, tpr, _ = roc_curve(y_te, prob_te)
-    puntos = np.unique(np.linspace(0, len(fpr) - 1, 80).astype(int))   # ~80 puntos bastan para la curva
+    puntos = np.unique(np.linspace(0, len(fpr) - 1, 80).astype(int))
     tn, fp, fn, tp = confusion_matrix(y_te, (prob_te >= 0.25).astype(int)).ravel()
-    graficos = {
-        "roc": {
-            "titulo": "Curva ROC en prueba",
-            "fpr": a_lista(fpr[puntos], 4),
-            "tpr": a_lista(tpr[puntos], 4),
-            "umbral": {"valor": 0.25, "fpr": round(fp / (fp + tn), 4), "tpr": round(tp / (tp + fn), 4)},
-        },
-        "matriz_umbral_0_25": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-    }
+
+    # Deciles de riesgo: que tan mas incumplidores hay en el 10 % mas riesgoso
+    deciles = []
+    for i, parte in enumerate(np.array_split(np.argsort(-prob_te), 10), start=1):
+        deciles.append({"decil": i, "tasa_incumplio": round(float(y_te.values[parte].mean()), 4),
+                        "prob_media": round(float(prob_te[parte].mean()), 4), "casos": int(len(parte))})
+
+    # Compromiso entre umbrales: que pasa si el cotizador marca mas o menos solicitudes
+    umbrales = []
+    for u in np.round(np.arange(0.025, 0.61, 0.025), 3):      # incluye 0,25 (cotizador) y 0,5
+        marcado = prob_te >= u
+        detectados = int((marcado & positivos).sum())
+        umbrales.append({"umbral": float(u),
+                         "marcados_pct": round(float(marcado.mean()) * 100, 1),
+                         "detectados_pct": round(detectados / positivos.sum() * 100, 1),
+                         "precision_pct": round(detectados / max(int(marcado.sum()), 1) * 100, 1)})
 
     metadata = {
         "id": "logistica_incumplio", "nombre": "Regresion logistica", "familia": "Lineal (clasificador)",
@@ -271,16 +334,27 @@ def entrenar_logistica(cotizaciones):
         "hiperparametros": {"C": busqueda.best_params_["modelo__C"], "penalizacion": "l2"},
         "coeficientes_estandarizados": coeficientes,
         "metricas": {
-            "entrenamiento": metricas_clasificacion(y_tr, modelo.predict_proba(X_tr)[:, 1]),
-            "prueba": metricas_clasificacion(y_te, modelo.predict_proba(X_te)[:, 1]),
+            "entrenamiento": metricas_clasificacion(y_tr, prob_tr),
+            "prueba": metricas_clasificacion(y_te, prob_te),
             "validacion_cruzada_5": redondear({
                 "AUC_media": cv_res["test_roc_auc"].mean(), "AUC_desv": cv_res["test_roc_auc"].std(),
                 "recall_media": cv_res["test_recall"].mean(), "F1_media": cv_res["test_f1"].mean(),
             }),
         },
         "baseline": {"descripcion": "predecir siempre la clase mayoritaria (no incumplir)",
-                     "exactitud_prueba": round(float(1 - y_te.mean()), 4)},
-        "graficos": graficos,
+                     "exactitud_prueba": round(float(1 - y_te.mean()), 4),
+                     "logloss_prueba": round(float(log_loss(y_te, np.full(len(y_te), y_tr.mean()))), 4)},
+        "graficos": {
+            "roc": {
+                "fpr": a_lista(fpr[puntos], 4),
+                "tpr": a_lista(tpr[puntos], 4),
+                "umbral": {"valor": 0.25, "fpr": round(fp / (fp + tn), 4), "tpr": round(tp / (tp + fn), 4)},
+            },
+            "matriz_umbral_0_25": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+            "deciles": {"tasa_base": round(float(y_te.mean()), 4), "datos": deciles},
+            "umbrales": {"valores": umbrales, "elegido": 0.25},
+            "auc_techo_teorico": techo_teorico_auc(),
+        },
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
     guardar("logistica_incumplio", modelo, metadata)
@@ -317,22 +391,11 @@ def entrenar_kmeans(cotizaciones):
     perfil["n_clientes"] = tamanos.values
     modelo = Pipeline([("prep", prep), ("modelo", km)])
 
-    seg_muestra = X_tr.assign(segmento=km.labels_).dropna(subset=["ingreso_mensual", "carga"]) \
-        .sample(800, random_state=SEMILLA)
-    graficos = {
-        "silueta_por_k": {
-            "titulo": "Calidad de la segmentacion según la cantidad de segmentos",
-            "k": list(curva.keys()),
-            "silueta": list(curva.values()),
-            "elegido": int(k_optimo),
-        },
-        "dispersion": {
-            "titulo": "Clientes por segmento: ingreso vs. cuota sobre ingreso",
-            "x": a_lista(seg_muestra["ingreso_mensual"], 0),
-            "y": a_lista(seg_muestra["carga"], 3),
-            "segmento": seg_muestra["segmento"].astype(int).tolist(),
-        },
-    }
+    # Graficos: los clientes en dos dimensiones (PCA) con los centros de cada segmento.
+    pca = PCA(n_components=2, random_state=SEMILLA).fit(Xs_tr)
+    idx = np.random.default_rng(SEMILLA).choice(len(Xs_tr), size=1500, replace=False)
+    proyeccion = pca.transform(Xs_tr[idx])
+    centros = pca.transform(km.cluster_centers_)
 
     metadata = {
         "id": "kmeans_segmentos", "nombre": "K-Means", "familia": "Clustering (sin objetivo)",
@@ -350,8 +413,19 @@ def entrenar_kmeans(cotizaciones):
                                  "inercia_por_muestra": -km.score(Xs_te) / len(Xs_te)}),
         },
         "perfil_segmentos": perfil.reset_index().to_dict(orient="records"),
-        "graficos": graficos,
-        "nota": "No hay error de prueba estandar en clustering: se reporta silhouette e inercia.",
+        "graficos": {
+            "silueta_por_k": {"k": list(curva.keys()), "silueta": list(curva.values()),
+                              "elegido": int(k_optimo)},
+            "componentes": {
+                "x": a_lista(proyeccion[:, 0], 3), "y": a_lista(proyeccion[:, 1], 3),
+                "segmento": km.labels_[idx].tolist(),
+                "centros_x": a_lista(centros[:, 0], 3), "centros_y": a_lista(centros[:, 1], 3),
+                "varianza_pct": [round(float(v) * 100, 1) for v in pca.explained_variance_ratio_],
+            },
+        },
+        "nota": "No hay error de prueba estandar en clustering: se reporta silhouette e inercia. "
+                "Un silhouette bajo (menos de 0,25) indica que los grupos se tocan: los segmentos "
+                "son cortes orientativos, no grupos naturales.",
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
     guardar("kmeans_segmentos", modelo, metadata)
