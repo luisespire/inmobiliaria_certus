@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inmobiliaria Certus · Modelos</title>
   <link rel="stylesheet" href="estilos.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 </head>
 <body>
   <header class="barra">
@@ -17,43 +18,79 @@
   </header>
   <div class="aviso-ficticio">Negocio ficticio con datos generados para un trabajo de clase.</div>
 
-  <main>
+  <section class="portada">
     <h1>Modelos entrenados</h1>
-    <p class="sub">Cada modelo muestra su error de entrenamiento, su error de prueba (datos que no vio) y sus características.</p>
+    <p class="sub">Cada modelo muestra su error de entrenamiento, su error de prueba (datos que no vio durante el entrenamiento) y sus características. Haz clic en uno para ver sus gráficos.</p>
+    <div class="buscador">
+      <input id="buscar" type="search" placeholder="Buscar por nombre, familia o tarea…" aria-label="Buscar modelo">
+    </div>
+  </section>
+
+  <main>
     <div id="tarjetas" class="grid"><p class="cargando">Cargando modelos…</p></div>
     <div id="detalle"></div>
   </main>
+
+  <footer class="pie">
+    <div class="marca">Inmobiliaria <span>Certus</span></div>
+    Proyecto de clase · negocio ficticio.
+  </footer>
 
   <script>
     const soles = (n) => "S/ " + Number(n).toLocaleString("es-PE", { maximumFractionDigits: 0 });
     const num = (n, d = 4) => (n === undefined || n === null) ? "—" : Number(n).toLocaleString("es-PE", { maximumFractionDigits: d });
     const pct = (n) => num(n * 100, 1) + " %";
+    const COLORES = ["#14213d", "#b8862a", "#2f855a", "#9f3a38", "#6b5b95", "#2b6cb0", "#a0522d", "#5f6b7a"];
+    let graficos = [];
 
-    function titular(m) {
-      const p = m.metricas.prueba || {};
-      if (m.id === "ridge_precio_m2") return { etiqueta: "Error de prueba (MAE)", valor: num(p.MAE, 1) + " S/ por m²" };
-      if (m.id === "boosting_precio") return { etiqueta: "Error de prueba (MAE)", valor: soles(p.MAE) };
-      if (m.id === "logistica_incumplio") return { etiqueta: "AUC de prueba", valor: num(p.AUC, 3) };
-      return { etiqueta: "Silhouette de prueba", valor: num(p.silhouette, 3) };
+    // ---------- tarjetas ----------
+
+    function errores(m) {
+      const e = m.metricas.entrenamiento, p = m.metricas.prueba;
+      if (m.id === "ridge_precio_m2") return [num(e.MAE, 1) + " S/ por m²", num(p.MAE, 1) + " S/ por m²", "Error promedio (MAE)"];
+      if (m.id === "boosting_precio") return [soles(e.MAE), soles(p.MAE), "Error promedio (MAE)"];
+      if (m.id === "logistica_incumplio") return [num(e.AUC, 3), num(p.AUC, 3), "AUC (1 = perfecto)"];
+      return [num(m.metricas.entrenamiento.silhouette, 3), num(p.silhouette, 3), "Silhouette (más alto = mejor)"];
     }
 
     function tarjetaModelo(m) {
-      const t = titular(m);
+      const [entrena, prueba, nombreError] = errores(m);
+      const hp = Object.entries(m.hiperparametros).map(([k, v]) => `${k} = ${v}`).join(" · ");
       const a = document.createElement("a");
       a.href = "#" + m.id;
-      a.className = "tarjeta";
-      a.style.textDecoration = "none";
-      a.style.color = "inherit";
+      a.className = "tarjeta modelo";
+      a.dataset.texto = `${m.nombre} ${m.familia} ${m.tarea}`.toLowerCase();
       a.innerHTML = `
-        <div class="etiqueta">${m.familia}</div>
-        <h2 style="margin-top:6px"></h2>
-        <div class="meta" style="color:#64748b;font-size:14px;margin-bottom:12px"></div>
-        <div class="etiqueta">${t.etiqueta}</div>
-        <div class="valor-grande">${t.valor}</div>`;
+        <div class="etiqueta"></div>
+        <h2></h2>
+        <div class="tarea"></div>
+        <div class="par">
+          <div><div class="etiqueta">Error de entrenamiento</div><div class="valor-grande"></div></div>
+          <div><div class="etiqueta">Error de prueba</div><div class="valor-grande"></div></div>
+        </div>
+        <div class="caracteristicas">
+          <b>Variables:</b> ${m.variables.length} · <b>Datos de prueba:</b> ${num(m.n_prueba, 0)}<br>
+          <b>Hiperparámetros:</b> <span class="hp"></span>
+          <div class="nota" style="margin-top:6px">${nombreError}</div>
+        </div>`;
+      a.querySelector(".etiqueta").textContent = m.familia;
       a.querySelector("h2").textContent = m.nombre;
-      a.querySelector(".meta").textContent = m.tarea;
+      a.querySelector(".tarea").textContent = m.tarea;
+      const valores = a.querySelectorAll(".valor-grande");
+      valores[0].textContent = entrena;
+      valores[1].textContent = prueba;
+      a.querySelector(".hp").textContent = hp;
       return a;
     }
+
+    function filtrarTarjetas() {
+      const texto = document.getElementById("buscar").value.trim().toLowerCase();
+      document.querySelectorAll("#tarjetas .modelo").forEach((c) => {
+        c.style.display = !texto || c.dataset.texto.includes(texto) ? "" : "none";
+      });
+    }
+
+    // ---------- tablas ----------
 
     function filaMetricas(nombre, entrena, prueba, cv) {
       return `<tr><td>${nombre}</td><td class="num">${entrena}</td><td class="num">${prueba}</td><td class="num">${cv}</td></tr>`;
@@ -78,24 +115,35 @@
 
     function tablaClasificacion(m) {
       const e = m.metricas.entrenamiento, p = m.metricas.prueba, c = m.metricas.validacion_cruzada_5 || {};
-      const filas = [["AUC", "AUC", 4], ["Exactitud", "exactitud", 4], ["Precisión", "precision", 4],
-                     ["Recall", "recall", 4], ["F1", "F1", 4], ["Brier (calibración)", "Brier", 4]];
+      const filas = [["AUC", "AUC"], ["Exactitud", "exactitud"], ["Precisión", "precision"],
+                     ["Recall", "recall"], ["F1", "F1"], ["Brier (calibración)", "Brier"]];
       let html = `<table><tr><th>Métrica</th><th class="num">Entrenamiento</th><th class="num">Prueba</th><th class="num">Validación cruzada (5)</th></tr>`;
       filas.forEach(([nombre, clave]) => {
         const cvv = clave === "AUC" && c.AUC_media !== undefined ? num(c.AUC_media, 4) + " ± " + num(c.AUC_desv, 4) : "—";
         html += filaMetricas(nombre, num(e[clave]), num(p[clave]), cvv);
       });
-      html += "</table>";
-      return html;
+      return html + "</table>";
     }
 
     function tablaCoeficientes(m) {
       const filas = Object.entries(m.coeficientes_estandarizados || {})
         .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
         .map(([v, c]) => `<tr><td>${v}</td><td class="num">${num(c, 3)}</td></tr>`).join("");
-      return `<h3 style="font-size:15px;margin:18px 0 6px">Coeficientes (variables estandarizadas)</h3>
+      return `<h3 style="font-family:var(--serif);font-weight:400;font-size:18px;margin:22px 0 6px">Coeficientes (variables estandarizadas)</h3>
         <table><tr><th>Variable</th><th class="num">Coeficiente</th></tr>${filas}</table>
         <p class="nota">Un coeficiente positivo sube la probabilidad de incumplir; uno negativo la baja.</p>`;
+    }
+
+    function matrizConfusion(mc) {
+      return `<div class="matriz">
+        <div></div><div class="encabezado">Predijo: no incumple</div><div class="encabezado">Predijo: incumple</div>
+        <div class="encabezado">Real: no incumple</div>
+          <div class="celda acierto"><div class="cifra">${num(mc.tn, 0)}</div>acierto</div>
+          <div class="celda error"><div class="cifra">${num(mc.fp, 0)}</div>falsa alarma</div>
+        <div class="encabezado">Real: incumple</div>
+          <div class="celda error"><div class="cifra">${num(mc.fn, 0)}</div>no detectado</div>
+          <div class="celda acierto"><div class="cifra">${num(mc.tp, 0)}</div>detectado</div>
+      </div>`;
     }
 
     function tablaSegmentos(m) {
@@ -130,7 +178,131 @@
       </table>`;
     }
 
+    // ---------- graficos (Chart.js) ----------
+
+    function caja(id, titulo) {
+      return `<div class="grafico-caja"><h3>${titulo}</h3><div class="grafico"><canvas id="${id}"></canvas></div></div>`;
+    }
+
+    function ejes(x, y) {
+      return {
+        x: { title: { display: true, text: x }, ticks: { callback: (v) => num(v, 2) } },
+        y: { title: { display: true, text: y }, ticks: { callback: (v) => num(v, 2) } },
+      };
+    }
+
+    function dispersionReal(id, g, etiquetaX, etiquetaY, formato = 0) {
+      const puntos = g.real.map((x, i) => ({ x, y: g.predicho[i] }));
+      const todos = [...g.real, ...g.predicho];
+      const min = Math.min(...todos), max = Math.max(...todos);
+      graficos.push(new Chart(document.getElementById(id), {
+        type: "scatter",
+        data: { datasets: [
+          { label: "Observaciones de prueba", data: puntos, backgroundColor: "rgba(20,33,61,.5)", pointRadius: 3 },
+          { label: "Predicción perfecta", data: [{ x: min, y: min }, { x: max, y: max }], type: "line",
+            showLine: true, pointRadius: 0, borderColor: "#b8862a", borderDash: [6, 4], borderWidth: 2 },
+        ] },
+        options: { maintainAspectRatio: false, scales: {
+          x: { title: { display: true, text: etiquetaX }, ticks: { callback: (v) => num(v, formato) } },
+          y: { title: { display: true, text: etiquetaY }, ticks: { callback: (v) => num(v, formato) } },
+        } },
+      }));
+    }
+
+    function dibujarGraficos(m) {
+      const g = m.graficos || {};
+      if (typeof Chart === "undefined") return;
+
+      if (m.id === "ridge_precio_m2") {
+        const s = g.serie_mensual;
+        const indiceCorte = s.meses.indexOf(s.corte);
+        const lineaCorte = { id: "corte", afterDraw(chart) {
+          const x = chart.scales.x.getPixelForValue(indiceCorte), ctx = chart.ctx, { top, bottom } = chart.chartArea;
+          ctx.save(); ctx.strokeStyle = "#b8862a"; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+          ctx.fillStyle = "#64748b"; ctx.font = "12px Segoe UI"; ctx.fillText("prueba →", x + 6, top + 12); ctx.restore();
+        } };
+        graficos.push(new Chart(document.getElementById("g-serie"), {
+          type: "line", plugins: [lineaCorte],
+          data: { labels: s.meses, datasets: [
+            { label: "Precio real", data: s.real, borderColor: "#14213d", backgroundColor: "#14213d", pointRadius: 2, tension: .25 },
+            { label: "Modelo", data: s.predicho, borderColor: "#b8862a", backgroundColor: "#b8862a", borderDash: [6, 4], pointRadius: 2, tension: .25 },
+          ] },
+          options: { maintainAspectRatio: false, scales: ejes("Mes desde el inicio de los datos", "S/ por m²") },
+        }));
+        dispersionReal("g-dispersion", g.dispersion, "Precio real por m² (S/)", "Predicho por el modelo (S/)", 0);
+      }
+
+      if (m.id === "boosting_precio") {
+        dispersionReal("g-dispersion", g.dispersion, "Precio real de cierre (S/)", "Predicho por el modelo (S/)", 0);
+      }
+
+      if (m.id === "logistica_incumplio") {
+        const r = g.roc;
+        graficos.push(new Chart(document.getElementById("g-roc"), {
+          type: "scatter",
+          data: { datasets: [
+            { label: "Modelo", data: r.fpr.map((x, i) => ({ x, y: r.tpr[i] })), showLine: true, pointRadius: 0, borderColor: "#14213d", borderWidth: 2 },
+            { label: "Azar", data: [{ x: 0, y: 0 }, { x: 1, y: 1 }], showLine: true, pointRadius: 0, borderColor: "#94a3b8", borderDash: [6, 4] },
+            { label: "Umbral del cotizador (0,25)", data: [{ x: r.umbral.fpr, y: r.umbral.tpr }], pointRadius: 8, backgroundColor: "#b8862a", borderColor: "#b8862a" },
+          ] },
+          options: { maintainAspectRatio: false, scales: {
+            x: { min: 0, max: 1, title: { display: true, text: "Falsas alarmas (tasa)" } },
+            y: { min: 0, max: 1, title: { display: true, text: "Incumplidores detectados (tasa)" } },
+          } },
+        }));
+      }
+
+      if (m.id === "kmeans_segmentos") {
+        const k = g.silueta_por_k;
+        graficos.push(new Chart(document.getElementById("g-silueta"), {
+          type: "bar",
+          data: { labels: k.k.map((v) => "k = " + v), datasets: [{
+            label: "Silhouette", data: k.silueta,
+            backgroundColor: k.k.map((v) => v === k.elegido ? "#b8862a" : "#94a3b8"),
+          }] },
+          options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+            scales: { y: { title: { display: true, text: "Silhouette (más alto = mejor)" } } } },
+        }));
+        const d = g.dispersion;
+        const segmentos = [...new Set(d.segmento)].sort((a, b) => a - b);
+        graficos.push(new Chart(document.getElementById("g-segmentos"), {
+          type: "scatter",
+          data: { datasets: segmentos.map((s) => ({
+            label: "Segmento " + s,
+            data: d.x.map((x, i) => ({ x, y: d.y[i] })).filter((_, i) => d.segmento[i] === s),
+            backgroundColor: COLORES[s % COLORES.length], pointRadius: 3,
+          })) },
+          options: { maintainAspectRatio: false, scales: {
+            x: { title: { display: true, text: "Ingreso mensual (S/)" } },
+            y: { title: { display: true, text: "Cuota sobre ingreso" }, ticks: { callback: (v) => pct(v) } },
+          } },
+        }));
+      }
+    }
+
+    function bloqueGraficos(m) {
+      if (m.id === "ridge_precio_m2") return `<div class="grid-2">
+        ${caja("g-serie", m.graficos.serie_mensual.titulo)}
+        ${caja("g-dispersion", m.graficos.dispersion.titulo)}</div>
+        <p class="nota">El gráfico de la izquierda muestra el promedio de todos los distritos por mes. A la derecha de la línea dorada está el periodo de prueba, que el modelo no vio al entrenarse.</p>`;
+      if (m.id === "boosting_precio") return `<div class="grafico-caja">
+        <h3>${m.graficos.dispersion.titulo}</h3><div class="grafico" style="height:340px"><canvas id="g-dispersion"></canvas></div></div>
+        <p class="nota">Cada punto es un inmueble de prueba. Mientras más cerca esté de la línea dorada, mejor predijo el precio.</p>`;
+      if (m.id === "logistica_incumplio") return `<div class="grid-2">
+        ${caja("g-roc", m.graficos.roc.titulo)}
+        <div class="grafico-caja"><h3>Matriz de confusión con umbral 0,25</h3>${matrizConfusion(m.graficos.matriz_umbral_0_25)}</div></div>
+        <p class="nota">La curva ROC muestra el equilibrio entre detectar incumplidores y las falsas alarmas. El punto dorado es el umbral que usa el cotizador.</p>`;
+      return `<div class="grid-2">
+        ${caja("g-silueta", m.graficos.silueta_por_k.titulo)}
+        ${caja("g-segmentos", m.graficos.dispersion.titulo)}</div>
+        <p class="nota">Cada color es un segmento de clientes. El segmento se elige según el número de grupos con mejor silhouette.</p>`;
+    }
+
+    // ---------- detalle ----------
+
     function mostrarDetalle(m) {
+      graficos.splice(0).forEach((c) => c.destroy());
       let metricas = "";
       if (m.id === "ridge_precio_m2" || m.id === "boosting_precio") metricas = tablaRegresion(m);
       else if (m.id === "logistica_incumplio") metricas = tablaClasificacion(m) +
@@ -142,17 +314,20 @@
       if (m.nota) extra += `<p class="nota">${m.nota}</p>`;
 
       document.getElementById("detalle").innerHTML = `
-        <section class="seccion tarjeta" id="${m.id}">
+        <section class="seccion tarjeta" id="${m.id}-detalle">
+          <div class="etiqueta">${m.familia}</div>
           <h2>${m.nombre}</h2>
-          <p class="sub" style="margin-bottom:14px"></p>
-          <h3 style="font-size:15px;margin:0 0 6px">Errores de entrenamiento y de prueba</h3>
+          <p class="sub" style="margin-bottom:18px">${m.tarea}</p>
+          <h3 style="font-family:var(--serif);font-weight:400;font-size:18px;margin:0 0 12px">Gráficos</h3>
+          ${bloqueGraficos(m)}
+          <h3 style="font-family:var(--serif);font-weight:400;font-size:18px;margin:26px 0 8px">Errores de entrenamiento y de prueba</h3>
           ${metricas}
           ${extra}
-          <h3 style="font-size:15px;margin:22px 0 6px">Características</h3>
+          <h3 style="font-family:var(--serif);font-weight:400;font-size:18px;margin:26px 0 8px">Características</h3>
           ${caracteristicas(m)}
         </section>`;
-      document.querySelector("#detalle .sub").textContent = m.tarea;
-      document.getElementById(m.id).scrollIntoView({ behavior: "smooth" });
+      dibujarGraficos(m);
+      document.getElementById(m.id + "-detalle").scrollIntoView({ behavior: "smooth" });
     }
 
     async function cargar() {
@@ -169,6 +344,7 @@
       }
     }
 
+    document.getElementById("buscar").addEventListener("input", filtrarTarjetas);
     window.addEventListener("hashchange", () => {
       const m = window.MODELOS && window.MODELOS[location.hash.slice(1)];
       if (m) mostrarDetalle(m);

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Inmobiliaria Certus · Catálogo (ficticia)</title>
+  <title>Inmobiliaria Certus · Propiedades (ficticia)</title>
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
@@ -17,11 +17,30 @@
   </header>
   <div class="aviso-ficticio">Negocio ficticio con datos generados para un trabajo de clase. Las cifras son estimaciones, no ofertas.</div>
 
+  <section class="portada">
+    <h1>Propiedades en venta</h1>
+    <p class="sub">Precios estimados con el modelo de Boosting, con datos hasta diciembre 2026. Filtra por distrito o compara precios.</p>
+    <div class="buscador">
+      <select id="filtro-distrito" aria-label="Distrito">
+        <option value="">Todos los distritos</option>
+      </select>
+      <select id="orden" aria-label="Ordenar" style="margin-left:10px">
+        <option value="precio-asc">Precio: menor a mayor</option>
+        <option value="precio-desc">Precio: mayor a menor</option>
+        <option value="m2-desc">Superficie: mayor a menor</option>
+      </select>
+    </div>
+  </section>
+
   <main>
-    <h1>Inmuebles disponibles</h1>
-    <p class="sub">Precio estimado con el modelo de Boosting, con datos hasta diciembre 2026.</p>
+    <p id="contador" class="sub" style="margin-top:0"></p>
     <div id="catalogo" class="grid"><p class="cargando">Cargando inmuebles…</p></div>
   </main>
+
+  <footer class="pie">
+    <div class="marca">Inmobiliaria <span>Certus</span></div>
+    Proyecto de clase · negocio ficticio · las cifras son estimaciones.
+  </footer>
 
   <div id="ficha" class="modal" role="dialog" aria-modal="true" aria-labelledby="ficha-titulo">
     <div class="caja">
@@ -57,7 +76,17 @@
   <script>
     const TASA_ANUAL = 0.10;
     const soles = (n) => "S/ " + Math.round(n).toLocaleString("es-PE");
+    const DEGRADADOS = [
+      ["#14213d", "#3b4f7a"], ["#2d3e5f", "#8a6d3b"], ["#1f3b4d", "#5b8a86"], ["#3a2e4f", "#7f6a92"],
+      ["#2b3a2f", "#6f8c6a"], ["#4a3a2a", "#b8862a"], ["#1d2b44", "#44598a"], ["#33404f", "#9aa8b8"]
+    ];
+    let catalogo = [];
     let inmuebleActual = null;
+
+    function degradado(distrito) {
+      const i = Math.abs([...distrito].reduce((a, c) => a + c.charCodeAt(0), 0)) % DEGRADADOS.length;
+      return `linear-gradient(135deg, ${DEGRADADOS[i][0]}, ${DEGRADADOS[i][1]})`;
+    }
 
     function cuota(precio, porcentaje, plazo) {
       const monto = precio * porcentaje;
@@ -92,27 +121,47 @@
       const div = document.createElement("div");
       div.className = "tarjeta inmueble";
       div.innerHTML = `
-        <div class="titulo"></div>
-        <div class="meta">${inm.distrito} · ${inm.m2} m² · ${inm.habitaciones} hab. · ${inm.banos} ${inm.banos === 1 ? "baño" : "baños"}</div>
-        <div class="precio">${soles(inm.precio_estimado)}</div>
-        <div class="precio-m2">Mercado del distrito: ${soles(inm.precio_m2_distrito)} por m²</div>
-        <div class="acciones"><button>Ver ficha</button></div>`;
+        <div class="imagen"><span class="distrito"></span></div>
+        <div class="cuerpo">
+          <div class="titulo"></div>
+          <div class="meta">${inm.m2} m² · ${inm.habitaciones} hab. · ${inm.banos} ${inm.banos === 1 ? "baño" : "baños"}</div>
+          <div class="precio">${soles(inm.precio_estimado)}</div>
+          <div class="precio-m2">Mercado del distrito: ${soles(inm.precio_m2_distrito)} por m²</div>
+          <div class="acciones"><button class="secundario">Ver ficha</button></div>
+        </div>`;
+      div.querySelector(".imagen").style.background = degradado(inm.distrito);
+      div.querySelector(".distrito").textContent = inm.distrito;
       div.querySelector(".titulo").textContent = inm.titulo;
       div.querySelector("button").addEventListener("click", () => abrirFicha(inm));
       return div;
+    }
+
+    function pintar() {
+      const distrito = document.getElementById("filtro-distrito").value;
+      const orden = document.getElementById("orden").value;
+      let lista = catalogo.filter((i) => !distrito || i.distrito === distrito);
+      const [campo, sentido] = orden === "m2-desc" ? ["m2", -1] : ["precio_estimado", orden === "precio-desc" ? -1 : 1];
+      lista = [...lista].sort((a, b) => sentido * (a[campo] - b[campo]));
+      document.getElementById("catalogo").replaceChildren(...lista.map(tarjeta));
+      document.getElementById("contador").textContent = `${lista.length} de ${catalogo.length} inmuebles`;
     }
 
     async function cargarCatalogo() {
       const cont = document.getElementById("catalogo");
       try {
         const r = await fetch("/api/catalogo");
-        const inmuebles = await r.json();
-        cont.replaceChildren(...inmuebles.map(tarjeta));
+        catalogo = await r.json();
+        const distritos = [...new Set(catalogo.map((i) => i.distrito))].sort();
+        const select = document.getElementById("filtro-distrito");
+        distritos.forEach((d) => select.add(new Option(d, d)));
+        pintar();
       } catch (e) {
         cont.innerHTML = '<p class="cargando">No se pudo cargar el catálogo. ¿Está encendida la API?</p>';
       }
     }
 
+    document.getElementById("filtro-distrito").addEventListener("change", pintar);
+    document.getElementById("orden").addEventListener("change", pintar);
     document.getElementById("sim-credito").addEventListener("change", actualizarSimulador);
     document.getElementById("sim-plazo").addEventListener("change", actualizarSimulador);
     document.getElementById("cerrar-ficha").addEventListener("click", () =>

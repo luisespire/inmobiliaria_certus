@@ -23,9 +23,9 @@ from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.metrics import (accuracy_score, brier_score_loss, f1_score,
+from sklearn.metrics import (accuracy_score, brier_score_loss, confusion_matrix, f1_score,
                              mean_absolute_error, mean_squared_error, precision_score,
-                             r2_score, recall_score, roc_auc_score, silhouette_score)
+                             r2_score, recall_score, roc_auc_score, roc_curve, silhouette_score)
 from sklearn.model_selection import (GridSearchCV, KFold, StratifiedKFold,
                                      cross_validate, train_test_split)
 from sklearn.pipeline import Pipeline
@@ -45,6 +45,11 @@ SALIDA = AQUI / "salida"
 
 def redondear(diccionario):
     return {k: round(float(v), 4) for k, v in diccionario.items()}
+
+
+def a_lista(valores, decimales=2):
+    """Lista de numeros lista para JSON (sin tipos de numpy)."""
+    return np.round(np.asarray(valores, dtype=float), decimales).tolist()
 
 
 def metricas_regresion(y, pred):
@@ -111,6 +116,25 @@ def entrenar_ridge(mercado):
     cv_res = cross_validate(modelo, tr[columnas], y_tr, cv=cv,
                             scoring=["neg_mean_absolute_error", "r2"])
 
+    # Graficos: promedio mensual real vs. modelo, y dispersion en prueba.
+    serie = pd.concat([tr.assign(prediccion=p_tr), te.assign(prediccion=p_te)]) \
+        .groupby("mes_index")[["precio_m2", "prediccion"]].mean()
+    muestra_te = te.assign(prediccion=p_te).sample(min(300, len(te)), random_state=SEMILLA)
+    graficos = {
+        "serie_mensual": {
+            "titulo": "Precio por m² promedio de todos los distritos",
+            "meses": serie.index.astype(int).tolist(),
+            "real": a_lista(serie["precio_m2"], 1),
+            "predicho": a_lista(serie["prediccion"], 1),
+            "corte": corte,
+        },
+        "dispersion": {
+            "titulo": "Precio por m² en prueba: real vs. predicho",
+            "real": a_lista(muestra_te["precio_m2"], 1),
+            "predicho": a_lista(muestra_te["prediccion"], 1),
+        },
+    }
+
     metadata = {
         "id": "ridge_precio_m2", "nombre": "Regresion Ridge", "familia": "Lineal",
         "tarea": "Regresion: precio por m2 del distrito (proyeccion a 3 y 6 meses)",
@@ -134,6 +158,7 @@ def entrenar_ridge(mercado):
                      "MAE_prueba": round(float(mean_absolute_error(y_te, np.full(len(y_te), y_tr.mean()))), 2)},
         "nota": "La validacion cruzada es aleatoria y solo sirve de referencia; "
                 "la prueba temporal es la que mide la proyeccion.",
+        "graficos": graficos,
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
     guardar("ridge_precio_m2", modelo, metadata)
@@ -166,6 +191,16 @@ def entrenar_boosting(cotizaciones):
     modelo = busqueda.best_estimator_
     cv_res = cross_validate(modelo, X_tr, y_tr, cv=cv, scoring=["neg_mean_absolute_error", "r2"])
 
+    p_te = modelo.predict(X_te)
+    idx = np.random.default_rng(SEMILLA).choice(len(X_te), size=400, replace=False)
+    graficos = {
+        "dispersion": {
+            "titulo": "Precio de cierre en prueba: real vs. predicho",
+            "real": a_lista(y_te.values[idx], 0),
+            "predicho": a_lista(p_te[idx], 0),
+        },
+    }
+
     metadata = {
         "id": "boosting_precio", "nombre": "Boosting (Gradient Boosting)", "familia": "Boosting",
         "tarea": "Regresion: precio de cierre del inmueble",
@@ -186,6 +221,7 @@ def entrenar_boosting(cotizaciones):
         },
         "baseline": {"descripcion": "predecir el promedio del entrenamiento",
                      "MAE_prueba": round(float(mean_absolute_error(y_te, np.full(len(y_te), y_tr.mean()))), 2)},
+        "graficos": graficos,
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
     guardar("boosting_precio", modelo, metadata)
@@ -211,6 +247,20 @@ def entrenar_logistica(cotizaciones):
     cv_res = cross_validate(modelo, X_tr, y_tr, cv=cv, scoring=["roc_auc", "recall", "f1"])
     coeficientes = dict(zip(columnas, modelo.named_steps["modelo"].coef_[0].round(4).tolist()))
 
+    prob_te = modelo.predict_proba(X_te)[:, 1]
+    fpr, tpr, _ = roc_curve(y_te, prob_te)
+    puntos = np.unique(np.linspace(0, len(fpr) - 1, 80).astype(int))   # ~80 puntos bastan para la curva
+    tn, fp, fn, tp = confusion_matrix(y_te, (prob_te >= 0.25).astype(int)).ravel()
+    graficos = {
+        "roc": {
+            "titulo": "Curva ROC en prueba",
+            "fpr": a_lista(fpr[puntos], 4),
+            "tpr": a_lista(tpr[puntos], 4),
+            "umbral": {"valor": 0.25, "fpr": round(fp / (fp + tn), 4), "tpr": round(tp / (tp + fn), 4)},
+        },
+        "matriz_umbral_0_25": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+    }
+
     metadata = {
         "id": "logistica_incumplio", "nombre": "Regresion logistica", "familia": "Lineal (clasificador)",
         "tarea": "Clasificacion: probabilidad de que el cliente incumpla",
@@ -230,6 +280,7 @@ def entrenar_logistica(cotizaciones):
         },
         "baseline": {"descripcion": "predecir siempre la clase mayoritaria (no incumplir)",
                      "exactitud_prueba": round(float(1 - y_te.mean()), 4)},
+        "graficos": graficos,
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
     guardar("logistica_incumplio", modelo, metadata)
@@ -266,6 +317,23 @@ def entrenar_kmeans(cotizaciones):
     perfil["n_clientes"] = tamanos.values
     modelo = Pipeline([("prep", prep), ("modelo", km)])
 
+    seg_muestra = X_tr.assign(segmento=km.labels_).dropna(subset=["ingreso_mensual", "carga"]) \
+        .sample(800, random_state=SEMILLA)
+    graficos = {
+        "silueta_por_k": {
+            "titulo": "Calidad de la segmentacion según la cantidad de segmentos",
+            "k": list(curva.keys()),
+            "silueta": list(curva.values()),
+            "elegido": int(k_optimo),
+        },
+        "dispersion": {
+            "titulo": "Clientes por segmento: ingreso vs. cuota sobre ingreso",
+            "x": a_lista(seg_muestra["ingreso_mensual"], 0),
+            "y": a_lista(seg_muestra["carga"], 3),
+            "segmento": seg_muestra["segmento"].astype(int).tolist(),
+        },
+    }
+
     metadata = {
         "id": "kmeans_segmentos", "nombre": "K-Means", "familia": "Clustering (sin objetivo)",
         "tarea": "Segmentacion de clientes por perfil financiero",
@@ -282,6 +350,7 @@ def entrenar_kmeans(cotizaciones):
                                  "inercia_por_muestra": -km.score(Xs_te) / len(Xs_te)}),
         },
         "perfil_segmentos": perfil.reset_index().to_dict(orient="records"),
+        "graficos": graficos,
         "nota": "No hay error de prueba estandar en clustering: se reporta silhouette e inercia.",
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
