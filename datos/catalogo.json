@@ -1,0 +1,178 @@
+[
+  {
+    "titulo": "Departamento de 2 habitaciones en Miraflores",
+    "distrito": "Miraflores",
+    "m2": 51.9,
+    "habitaciones": 2,
+    "banos": 2,
+    "antiguedad_inmueble": 16,
+    "piso": 1,
+    "cochera": "Si",
+    "id": 1
+  },
+  {
+    "titulo": "Departamento de 3 habitaciones en Miraflores",
+    "distrito": "Miraflores",
+    "m2": 113.6,
+    "habitaciones": 3,
+    "banos": 2,
+    "antiguedad_inmueble": 20,
+    "piso": 8,
+    "cochera": "No",
+    "id": 2
+  },
+  {
+    "titulo": "Departamento de 2 habitaciones en San Isidro",
+    "distrito": "San Isidro",
+    "m2": 56.3,
+    "habitaciones": 2,
+    "banos": 1,
+    "antiguedad_inmueble": 13,
+    "piso": 9,
+    "cochera": "No",
+    "id": 3
+  },
+  {
+    "titulo": "Departamento de 3 habitaciones en San Isidro",
+    "distrito": "San Isidro",
+    "m2": 151.5,
+    "habitaciones": 3,
+    "banos": 2,
+    "antiguedad_inmueble": 15,
+    "piso": 14,
+    "cochera": "No",
+    "id": 4
+  },
+  {
+    "titulo": "Departamento de 4 habitaciones en Barranco",
+    "distrito": "Barranco",
+    "m2": 136.3,
+    "habitaciones": 4,
+    "banos": 1,
+    "antiguedad_inmueble": 12,
+    "piso": 17,
+    "cochera": "No",
+    "id": 5
+  },
+  {
+    "titulo": "Departamento de 2 habitaciones en Barranco",
+    "distrito": "Barranco",
+    "m2": 67.5,
+    "habitaciones": 2,
+    "banos": 1,
+    "antiguedad_inmueble": 36,
+    "piso": 13,
+    "cochera": "No",
+    "id": 6
+  },
+  {
+    "titulo": "Departamento de 2 habitaciones en Surco",
+    "distrito": "Surco",
+    "m2": 96.7,
+    "habitaciones": 2,
+    "banos": 1,
+    "antiguedad_inmueble": 11,
+    "piso": 15,
+    "cochera": "No",
+    "id": 7
+  },
+  {
+    "titulo": "Departamento de 5 habitaciones en Surco",
+    "distrito": "Surco",
+    "m2": 174.0,
+    "habitaciones": 5,
+    "banos": 3,
+    "antiguedad_inmueble": 13,
+    "piso": 18,
+    "cochera": "Si",
+    "id": 8
+  },
+  {
+    "titulo": "Departamento de 2 habitaciones en La Molina",
+    "distrito": "La Molina",
+    "m2": 68.2,
+    "habitaciones": 2,
+    "banos": 2,
+    "antiguedad_inmueble": 30,
+    "piso": 6,
+    "cochera": "Si",
+    "id": 9
+  },
+  {
+    "titulo": "Departamento de 4 habitaciones en La Molina",
+    "distrito": "La Molina",
+    "m2": 116.0,
+    "habitaciones": 4,
+    "banos": 2,
+    "antiguedad_inmueble": 36,
+    "piso": 20,
+    "cochera": "No",
+    "id": 10
+  },
+  {
+    "titulo": "Departamento de 5 habitaciones en Jesus Maria",
+    "distrito": "Jesus Maria",
+    "m2": 220.3,
+    "habitaciones": 5,
+    "banos": 3,
+    "antiguedad_inmueble": 37,
+    "piso": 18,
+    "cochera": "No",
+    "id": 11
+  },
+  {
+    "titulo": "Departamento de 4 habitaciones en Jesus Maria",
+    "distrito": "Jesus Maria",
+    "m2": 126.5,
+    "habitaciones": 4,
+    "banos": 2,
+    "antiguedad_inmueble": 33,
+    "piso": 17,
+    "cochera": "No",
+    "id": 12
+  },
+  {
+    "titulo": "Departamento de 3 habitaciones en San Miguel",
+    "distrito": "San Miguel",
+    "m2": 103.7,
+    "habitaciones": 3,
+    "banos": 1,
+    "antiguedad_inmueble": 31,
+    "piso": 4,
+    "cochera": "Si",
+    "id": 13
+  },
+  {
+    "titulo": "Departamento de 1 habitación en San Miguel",
+    "distrito": "San Miguel",
+    "m2": 53.2,
+    "habitaciones": 1,
+    "banos": 1,
+    "antiguedad_inmueble": 34,
+    "piso": 16,
+    "cochera": "No",
+    "id": 14
+  },
+  {
+    "titulo": "Departamento de 5 habitaciones en Callao",
+    "distrito": "Callao",
+    "m2": 236.9,
+    "habitaciones": 5,
+    "banos": 2,
+    "antiguedad_inmueble": 11,
+    "piso": 11,
+    "cochera": "Si",
+    "id": 15
+  },
+  {
+    "titulo": "Departamento de 5 habitaciones en Callao",
+    "distrito": "Callao",
+    "m2": 189.9,
+    "habitaciones": 5,
+    "banos": 3,
+    "antiguedad_inmueble": 32,
+    "piso": 18,
+    "cochera": "No",
+    "id": 16
+  }
+]

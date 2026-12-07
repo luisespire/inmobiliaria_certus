@@ -1,0 +1,11 @@
+# Secretos: la clave de Google nunca se sube
+.env
+api/.env
+
+# Entorno y caches
+.venv/
+__pycache__/
+*.pyc
+
+# Modelos generados: se vuelven a entrenar con modelos/entrenar.py
+modelos/salida/

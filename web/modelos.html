@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inmobiliaria Certus · Modelos</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">Inmobiliaria <span>Certus</span></div>
+    <nav>
+      <a href="index.html">Tienda</a>
+      <a class="activa" href="modelos.html">Modelos</a>
+      <a href="cotizador.html">Cotizador (interno)</a>
+    </nav>
+  </header>
+  <div class="aviso-ficticio">Negocio ficticio con datos generados para un trabajo de clase.</div>
+
+  <main>
+    <h1>Modelos entrenados</h1>
+    <p class="sub">Cada modelo muestra su error de entrenamiento, su error de prueba (datos que no vio) y sus características.</p>
+    <div id="tarjetas" class="grid"><p class="cargando">Cargando modelos…</p></div>
+    <div id="detalle"></div>
+  </main>
+
+  <script>
+    const soles = (n) => "S/ " + Number(n).toLocaleString("es-PE", { maximumFractionDigits: 0 });
+    const num = (n, d = 4) => (n === undefined || n === null) ? "—" : Number(n).toLocaleString("es-PE", { maximumFractionDigits: d });
+    const pct = (n) => num(n * 100, 1) + " %";
+
+    function titular(m) {
+      const p = m.metricas.prueba || {};
+      if (m.id === "ridge_precio_m2") return { etiqueta: "Error de prueba (MAE)", valor: num(p.MAE, 1) + " S/ por m²" };
+      if (m.id === "boosting_precio") return { etiqueta: "Error de prueba (MAE)", valor: soles(p.MAE) };
+      if (m.id === "logistica_incumplio") return { etiqueta: "AUC de prueba", valor: num(p.AUC, 3) };
+      return { etiqueta: "Silhouette de prueba", valor: num(p.silhouette, 3) };
+    }
+
+    function tarjetaModelo(m) {
+      const t = titular(m);
+      const a = document.createElement("a");
+      a.href = "#" + m.id;
+      a.className = "tarjeta";
+      a.style.textDecoration = "none";
+      a.style.color = "inherit";
+      a.innerHTML = `
+        <div class="etiqueta">${m.familia}</div>
+        <h2 style="margin-top:6px"></h2>
+        <div class="meta" style="color:#64748b;font-size:14px;margin-bottom:12px"></div>
+        <div class="etiqueta">${t.etiqueta}</div>
+        <div class="valor-grande">${t.valor}</div>`;
+      a.querySelector("h2").textContent = m.nombre;
+      a.querySelector(".meta").textContent = m.tarea;
+      return a;
+    }
+
+    function filaMetricas(nombre, entrena, prueba, cv) {
+      return `<tr><td>${nombre}</td><td class="num">${entrena}</td><td class="num">${prueba}</td><td class="num">${cv}</td></tr>`;
+    }
+
+    function tablaRegresion(m) {
+      const e = m.metricas.entrenamiento, p = m.metricas.prueba, c = m.metricas.validacion_cruzada_5 || {};
+      const cvMae = c.MAE_media !== undefined ? num(c.MAE_media, 1) + " ± " + num(c.MAE_desv, 1) : "—";
+      const cvR2 = c.R2_media !== undefined ? num(c.R2_media, 4) + " ± " + num(c.R2_desv, 4) : "—";
+      let html = `<table>
+        <tr><th>Métrica</th><th class="num">Entrenamiento</th><th class="num">Prueba</th><th class="num">Validación cruzada (5)</th></tr>
+        ${filaMetricas("MAE (error promedio)", num(e.MAE, 1), num(p.MAE, 1), cvMae)}
+        ${filaMetricas("RMSE", num(e.RMSE, 1), num(p.RMSE, 1), "—")}
+        ${filaMetricas("R²", num(e.R2), num(p.R2), cvR2)}
+      </table>`;
+      if (m.metricas.prueba_6_meses) {
+        const s = m.metricas.prueba_6_meses;
+        html += `<p class="nota">Primeros 6 meses de la prueba (proyección): MAE ${num(s.MAE, 1)}, R² ${num(s.R2)}.</p>`;
+      }
+      return html;
+    }
+
+    function tablaClasificacion(m) {
+      const e = m.metricas.entrenamiento, p = m.metricas.prueba, c = m.metricas.validacion_cruzada_5 || {};
+      const filas = [["AUC", "AUC", 4], ["Exactitud", "exactitud", 4], ["Precisión", "precision", 4],
+                     ["Recall", "recall", 4], ["F1", "F1", 4], ["Brier (calibración)", "Brier", 4]];
+      let html = `<table><tr><th>Métrica</th><th class="num">Entrenamiento</th><th class="num">Prueba</th><th class="num">Validación cruzada (5)</th></tr>`;
+      filas.forEach(([nombre, clave]) => {
+        const cvv = clave === "AUC" && c.AUC_media !== undefined ? num(c.AUC_media, 4) + " ± " + num(c.AUC_desv, 4) : "—";
+        html += filaMetricas(nombre, num(e[clave]), num(p[clave]), cvv);
+      });
+      html += "</table>";
+      return html;
+    }
+
+    function tablaCoeficientes(m) {
+      const filas = Object.entries(m.coeficientes_estandarizados || {})
+        .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+        .map(([v, c]) => `<tr><td>${v}</td><td class="num">${num(c, 3)}</td></tr>`).join("");
+      return `<h3 style="font-size:15px;margin:18px 0 6px">Coeficientes (variables estandarizadas)</h3>
+        <table><tr><th>Variable</th><th class="num">Coeficiente</th></tr>${filas}</table>
+        <p class="nota">Un coeficiente positivo sube la probabilidad de incumplir; uno negativo la baja.</p>`;
+    }
+
+    function tablaSegmentos(m) {
+      const k = m.seleccion_k ? Object.entries(m.seleccion_k.curva).map(([k, s]) => `k=${k}: ${num(s, 3)}`).join(" · ") : "";
+      const filas = m.perfil_segmentos.map((s) => `<tr>
+          <td>${s.segmento}</td><td class="num">${s.n_clientes}</td><td class="num">${soles(s.ingreso_mensual)}</td>
+          <td class="num">${pct(s.ratio_deuda)}</td><td class="num">${num(s.antiguedad_laboral, 1)}</td>
+          <td class="num">${num(s.atrasos_2_anios, 2)}</td><td class="num">${pct(s.carga)}</td></tr>`).join("");
+      return `<table><tr><th>Segmento</th><th class="num">Clientes</th><th class="num">Ingreso</th><th class="num">Deudas/ingreso</th>
+          <th class="num">Antigüedad (años)</th><th class="num">Atrasos</th><th class="num">Cuota/ingreso</th></tr>${filas}</table>
+        <p class="nota">Selección de k por silhouette: ${k}</p>`;
+    }
+
+    function caracteristicas(m) {
+      const hp = Object.entries(m.hiperparametros).map(([k, v]) => `${k} = ${v}`).join(" · ");
+      const v = m.versiones || {};
+      return `<table>
+        <tr><th>Característica</th><th>Valor</th></tr>
+        <tr><td>Tarea</td><td>${m.tarea}</td></tr>
+        <tr><td>Variable objetivo</td><td>${m.objetivo}</td></tr>
+        <tr><td>Tabla de datos</td><td>${m.tabla}</td></tr>
+        <tr><td>Variables de entrada</td><td>${m.variables.join(", ")}</td></tr>
+        <tr><td>División</td><td>${m.split}</td></tr>
+        <tr><td>Datos de entrenamiento / prueba</td><td>${m.n_entrenamiento} / ${m.n_prueba}</td></tr>
+        <tr><td>Hiperparámetros elegidos</td><td>${hp}</td></tr>
+        <tr><td>Referencia (baseline)</td><td>${m.baseline ? m.baseline.descripcion : "—"}</td></tr>
+        <tr><td>Tiempo de entrenamiento</td><td>${num(m.tiempo_entrenamiento_s, 2)} s</td></tr>
+        <tr><td>Fecha de entrenamiento</td><td>${m.fecha_entrenamiento.replace("T", " ")}</td></tr>
+        <tr><td>Semilla</td><td>${m.semilla}</td></tr>
+        <tr><td>Versiones</td><td>Python ${v.python}, scikit-learn ${v["scikit-learn"]}, pandas ${v.pandas}, numpy ${v.numpy}</td></tr>
+        <tr><td>Archivo del modelo</td><td>${m.archivo}</td></tr>
+      </table>`;
+    }
+
+    function mostrarDetalle(m) {
+      let metricas = "";
+      if (m.id === "ridge_precio_m2" || m.id === "boosting_precio") metricas = tablaRegresion(m);
+      else if (m.id === "logistica_incumplio") metricas = tablaClasificacion(m) +
+        `<p class="nota">Umbral del cotizador: 0,25. Con 0,5 el modelo detecta pocos incumplidores; por eso el cotizador usa un umbral menor.</p>`;
+      else metricas = tablaSegmentos(m);
+
+      let extra = "";
+      if (m.id === "logistica_incumplio") extra = tablaCoeficientes(m);
+      if (m.nota) extra += `<p class="nota">${m.nota}</p>`;
+
+      document.getElementById("detalle").innerHTML = `
+        <section class="seccion tarjeta" id="${m.id}">
+          <h2>${m.nombre}</h2>
+          <p class="sub" style="margin-bottom:14px"></p>
+          <h3 style="font-size:15px;margin:0 0 6px">Errores de entrenamiento y de prueba</h3>
+          ${metricas}
+          ${extra}
+          <h3 style="font-size:15px;margin:22px 0 6px">Características</h3>
+          ${caracteristicas(m)}
+        </section>`;
+      document.querySelector("#detalle .sub").textContent = m.tarea;
+      document.getElementById(m.id).scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function cargar() {
+      const cont = document.getElementById("tarjetas");
+      try {
+        const r = await fetch("/api/modelos");
+        const modelos = await r.json();
+        cont.replaceChildren(...modelos.map(tarjetaModelo));
+        window.MODELOS = Object.fromEntries(modelos.map((m) => [m.id, m]));
+        const id = location.hash.slice(1);
+        if (window.MODELOS[id]) mostrarDetalle(window.MODELOS[id]);
+      } catch (e) {
+        cont.innerHTML = '<p class="cargando">No se pudieron cargar los modelos. ¿Está encendida la API?</p>';
+      }
+    }
+
+    window.addEventListener("hashchange", () => {
+      const m = window.MODELOS && window.MODELOS[location.hash.slice(1)];
+      if (m) mostrarDetalle(m);
+    });
+    cargar();
+  </script>
+</body>
+</html>

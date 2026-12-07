@@ -1,0 +1,54 @@
+:root {
+  --azul: #14213d; --oro: #c9962b; --fondo: #f4f6fa; --texto: #1f2937; --suave: #64748b;
+  --borde: #dfe4ec; --verde: #15803d; --amarillo: #b45309; --rojo: #b91c1c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", system-ui, Arial, sans-serif; background: var(--fondo); color: var(--texto); }
+header.barra { background: var(--azul); color: #fff; padding: 14px 28px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+header.barra .marca { font-weight: 700; font-size: 18px; letter-spacing: .02em; }
+header.barra .marca span { color: var(--oro); }
+header.barra nav a { color: #cbd5e1; text-decoration: none; margin-right: 18px; font-size: 15px; }
+header.barra nav a.activa, header.barra nav a:hover { color: #fff; border-bottom: 2px solid var(--oro); padding-bottom: 2px; }
+.aviso-ficticio { background: #fff7e6; color: var(--amarillo); font-size: 13px; padding: 8px 28px; border-bottom: 1px solid #f5d69a; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px; }
+h1 { font-size: 26px; margin: 0 0 6px; color: var(--azul); }
+h2 { font-size: 19px; margin: 0 0 14px; color: var(--azul); }
+.sub { color: var(--suave); margin: 0 0 22px; font-size: 15px; }
+.tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 18px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.inmueble .titulo { font-weight: 700; margin-bottom: 6px; color: var(--azul); }
+.inmueble .meta { color: var(--suave); font-size: 14px; line-height: 1.6; }
+.inmueble .precio { font-size: 20px; font-weight: 700; color: var(--azul); margin: 10px 0 2px; }
+.inmueble .precio-m2 { font-size: 13px; color: var(--suave); }
+button, .boton { background: var(--azul); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+button:hover, .boton:hover { background: #1e3160; }
+button.secundario { background: #fff; color: var(--azul); border: 1px solid var(--borde); }
+.acciones { margin-top: 14px; }
+.modal { position: fixed; inset: 0; background: rgba(15, 23, 42, .55); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+.modal.abierto { display: flex; }
+.modal .caja { background: #fff; border-radius: 14px; max-width: 620px; width: 100%; padding: 24px; max-height: 92vh; overflow-y: auto; }
+.filas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+.filas div { font-size: 14px; }
+.filas b { color: var(--suave); font-weight: 600; display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.simulador { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--borde); }
+label { display: block; font-size: 14px; font-weight: 600; color: #334155; margin-bottom: 12px; }
+input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; margin-top: 5px; background: #fff; }
+input:focus, select:focus { outline: 2px solid #c9962b55; border-color: var(--oro); }
+.formulario { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 18px; }
+.resultado-grande { font-size: 22px; font-weight: 700; color: var(--azul); }
+.insignia { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+.insignia.aprobar { background: #dcfce7; color: var(--verde); }
+.insignia.revisar { background: #fef3c7; color: var(--amarillo); }
+.insignia.rechazar { background: #fee2e2; color: var(--rojo); }
+.barra-prob { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.barra-prob div { height: 100%; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borde); }
+th { color: var(--suave); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.etiqueta { font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .05em; }
+.valor-grande { font-size: 18px; font-weight: 700; color: var(--azul); }
+.seccion { margin-top: 22px; }
+.nota { font-size: 13px; color: var(--suave); margin-top: 8px; }
+.cargando { color: var(--suave); padding: 20px 0; }
+@media (max-width: 640px) { .filas { grid-template-columns: 1fr; } main { padding: 16px; } }

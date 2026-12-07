@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inmobiliaria Certus · Catálogo (ficticia)</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">Inmobiliaria <span>Certus</span></div>
+    <nav>
+      <a class="activa" href="index.html">Tienda</a>
+      <a href="modelos.html">Modelos</a>
+      <a href="cotizador.html">Cotizador (interno)</a>
+    </nav>
+  </header>
+  <div class="aviso-ficticio">Negocio ficticio con datos generados para un trabajo de clase. Las cifras son estimaciones, no ofertas.</div>
+
+  <main>
+    <h1>Inmuebles disponibles</h1>
+    <p class="sub">Precio estimado con el modelo de Boosting, con datos hasta diciembre 2026.</p>
+    <div id="catalogo" class="grid"><p class="cargando">Cargando inmuebles…</p></div>
+  </main>
+
+  <div id="ficha" class="modal" role="dialog" aria-modal="true" aria-labelledby="ficha-titulo">
+    <div class="caja">
+      <h2 id="ficha-titulo"></h2>
+      <div id="ficha-datos" class="filas"></div>
+      <div class="simulador">
+        <h2>Simulador de cuota</h2>
+        <div class="formulario">
+          <label>Porcentaje del precio a financiar
+            <select id="sim-credito">
+              <option value="0.6">60 %</option>
+              <option value="0.7">70 %</option>
+              <option value="0.8" selected>80 %</option>
+            </select>
+          </label>
+          <label>Plazo (años)
+            <select id="sim-plazo">
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="20" selected>20</option>
+              <option value="25">25</option>
+              <option value="30">30</option>
+            </select>
+          </label>
+        </div>
+        <p>Cuota mensual aproximada: <span class="resultado-grande" id="sim-cuota"></span></p>
+        <p class="nota">Tasa anual de referencia del negocio ficticio: 10 %. La cuota real depende de la evaluación del crédito.</p>
+      </div>
+      <div class="acciones"><button class="secundario" id="cerrar-ficha">Cerrar</button></div>
+    </div>
+  </div>
+
+  <script>
+    const TASA_ANUAL = 0.10;
+    const soles = (n) => "S/ " + Math.round(n).toLocaleString("es-PE");
+    let inmuebleActual = null;
+
+    function cuota(precio, porcentaje, plazo) {
+      const monto = precio * porcentaje;
+      const r = TASA_ANUAL / 12, n = plazo * 12;
+      return monto * r / (1 - Math.pow(1 + r, -n));
+    }
+
+    function actualizarSimulador() {
+      const porcentaje = parseFloat(document.getElementById("sim-credito").value);
+      const plazo = parseInt(document.getElementById("sim-plazo").value, 10);
+      const c = cuota(inmuebleActual.precio_estimado, porcentaje, plazo);
+      document.getElementById("sim-cuota").textContent = soles(c);
+    }
+
+    function abrirFicha(inm) {
+      inmuebleActual = inm;
+      document.getElementById("ficha-titulo").textContent = inm.titulo;
+      document.getElementById("ficha-datos").innerHTML = `
+        <div><b>Distrito</b>${inm.distrito}</div>
+        <div><b>Superficie</b>${inm.m2} m²</div>
+        <div><b>Habitaciones</b>${inm.habitaciones}</div>
+        <div><b>Baños</b>${inm.banos}</div>
+        <div><b>Antigüedad</b>${inm.antiguedad_inmueble} años</div>
+        <div><b>Piso</b>${inm.piso}</div>
+        <div><b>Cochera</b>${inm.cochera}</div>
+        <div><b>Precio estimado</b>${soles(inm.precio_estimado)}</div>`;
+      actualizarSimulador();
+      document.getElementById("ficha").classList.add("abierto");
+    }
+
+    function tarjeta(inm) {
+      const div = document.createElement("div");
+      div.className = "tarjeta inmueble";
+      div.innerHTML = `
+        <div class="titulo"></div>
+        <div class="meta">${inm.distrito} · ${inm.m2} m² · ${inm.habitaciones} hab. · ${inm.banos} ${inm.banos === 1 ? "baño" : "baños"}</div>
+        <div class="precio">${soles(inm.precio_estimado)}</div>
+        <div class="precio-m2">Mercado del distrito: ${soles(inm.precio_m2_distrito)} por m²</div>
+        <div class="acciones"><button>Ver ficha</button></div>`;
+      div.querySelector(".titulo").textContent = inm.titulo;
+      div.querySelector("button").addEventListener("click", () => abrirFicha(inm));
+      return div;
+    }
+
+    async function cargarCatalogo() {
+      const cont = document.getElementById("catalogo");
+      try {
+        const r = await fetch("/api/catalogo");
+        const inmuebles = await r.json();
+        cont.replaceChildren(...inmuebles.map(tarjeta));
+      } catch (e) {
+        cont.innerHTML = '<p class="cargando">No se pudo cargar el catálogo. ¿Está encendida la API?</p>';
+      }
+    }
+
+    document.getElementById("sim-credito").addEventListener("change", actualizarSimulador);
+    document.getElementById("sim-plazo").addEventListener("change", actualizarSimulador);
+    document.getElementById("cerrar-ficha").addEventListener("click", () =>
+      document.getElementById("ficha").classList.remove("abierto"));
+    document.getElementById("ficha").addEventListener("click", (e) => {
+      if (e.target.id === "ficha") e.target.classList.remove("abierto");
+    });
+    cargarCatalogo();
+  </script>
+</body>
+</html>
