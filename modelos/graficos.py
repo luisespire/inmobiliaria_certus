@@ -249,7 +249,7 @@ def arbol_profundidad(m):
     ax.set_ylabel("AUC")
     ax.set_xticks(prof)
     ax.set_title("Más profundidad memoriza: la nota de entrenamiento sube y la de validación se cae")
-    ax.legend(loc="lower right")
+    ax.legend(loc="upper left")
     guardar(fig, "arbol_profundidad.png")
 
 
