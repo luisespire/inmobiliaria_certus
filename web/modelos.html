@@ -27,6 +27,15 @@
   </section>
 
   <main>
+    <section class="seccion tarjeta" id="segmentos-riesgo" style="margin-bottom:24px">
+      <div class="etiqueta">Segmento del cotizador</div>
+      <h2>Segmentos de riesgo por regla de negocio</h2>
+      <p class="sub" style="margin-bottom:16px">El cotizador asigna A, B o C con dos datos: cuota sobre ingreso y atrasos. No es un modelo que aprende: es una regla con los límites del negocio. Comprobamos que el incumplimiento real sube de A a C.</p>
+      <div class="grid-2">
+        <div><div class="grafico"><canvas id="g-segmentos"></canvas></div></div>
+        <div id="tabla-segmentos"><p class="cargando">Cargando segmentos…</p></div>
+      </div>
+    </section>
     <div id="tarjetas" class="grid"><p class="cargando">Cargando modelos…</p></div>
     <div id="detalle"></div>
   </main>
@@ -71,7 +80,7 @@
       ridge_precio_m2: ["Cumple", "aprobar"],
       boosting_precio: ["Cumple", "aprobar"],
       logistica_incumplio: ["Aceptable", "revisar"],
-      kmeans_segmentos: ["Débil", "rechazar"],
+      kmeans_segmentos: ["Diagnóstico", "revisar"],
     };
 
     function errores(m) {
@@ -610,7 +619,7 @@
       if (m.id === "ridge_precio_m2") return `<b>Cumple y es sólido.</b> El error relativo en prueba es ${pct(p.MAPE_pct, 2)}, y el piso por ruido del mercado es 0.8 %. El modelo ya no puede mejorar mucho sin datos nuevos, y su tendencia es correcta en los 8 distritos.`;
       if (m.id === "boosting_precio") return `<b>Cumple.</b> R² de ${num(p.R2, 3)} y ${pct(m.graficos.errores.dentro_10_pct, 1)} de las predicciones con error menor a 10 %. Hay una diferencia moderada entre entrenamiento (${soles(e.MAE)}) y prueba (${soles(p.MAE)}): es un leve sobreajuste, aceptable para este volumen de datos.`;
       if (m.id === "logistica_incumplio") return `<b>Aceptable como filtro de riesgo; no decide solo.</b> El AUC de ${num(p.AUC, 2)} está por encima del azar y muy cerca del máximo que permiten estas variables (${num(m.graficos.auc_techo_teorico, 2)}). Los datos de la solicitud no explican todo el incumplimiento, por eso el cotizador pide revisión humana entre 0.25 y 0.50. Lo que sí vale es el ordenamiento: el 10 % más riesgoso incumple ${num(m.graficos.deciles.datos[0].tasa_incumplio / m.graficos.deciles.tasa_base, 1)} veces más que el promedio.`;
-      return `<b>Débil como agrupación.</b> Silhouette de ${num(p.silhouette, 2)}: los clientes forman un continuo y los segmentos se tocan. Sirven para describir perfiles de riesgo, pero no son grupos naturales. Para separarlos mejor haría falta agregar variables nuevas, no cambiar el algoritmo.`;
+      return `<b>Diagnóstico: no se usa en el cotizador.</b> Silhouette de ${num(p.silhouette, 2)}: los clientes forman un continuo y K-Means solo corta ese continuo en partes, sin grupos naturales. Por eso el segmento del cotizador es una regla de negocio (A, B, C), que sí separa el incumplimiento real.`;
     }
 
     // ---------- detalle ----------
@@ -650,7 +659,35 @@
       document.getElementById(m.id + "-detalle").scrollIntoView({ behavior: "smooth" });
     }
 
+    async function cargarSegmentos() {
+      const cont = document.getElementById("tabla-segmentos");
+      try {
+        const r = await fetch("/api/modelos/segmentos_riesgo");
+        const S = await r.json();
+        const filas = S.segmentos.map((s) => `<tr><td>${s.segmento} · ${s.nombre}</td><td>${s.regla}</td>
+          <td class="num">${num(s.n_clientes, 0)} (${num(s.porcentaje_clientes, 1)} %)</td>
+          <td class="num">${num(s.incumplimiento_pct, 1)} %</td></tr>`).join("");
+        cont.innerHTML = `<table><tr><th>Segmento</th><th>Regla</th><th class="num">Clientes</th>
+          <th class="num">Incumplieron de verdad</th></tr>${filas}</table>
+          <p class="nota">${S.nota}</p>`;
+        if (typeof Chart !== "undefined") {
+          new Chart(document.getElementById("g-segmentos"), {
+            type: "bar",
+            data: { labels: S.segmentos.map((s) => s.segmento + " · " + s.nombre),
+                    datasets: [{ label: "% que incumplió", data: S.segmentos.map((s) => s.incumplimiento_pct),
+                                 backgroundColor: ["#2e7d5b", "#b8862a", "#a23b2c"] }] },
+            options: { responsive: true, maintainAspectRatio: false,
+                       plugins: { legend: { display: false } },
+                       scales: { y: { beginAtZero: true, title: { display: true, text: "% de clientes que incumplieron" } } } },
+          });
+        }
+      } catch (e) {
+        cont.innerHTML = '<p class="nota">No se pudo cargar la segmentación. ¿Está encendida la API?</p>';
+      }
+    }
+
     async function cargar() {
+      cargarSegmentos();
       const cont = document.getElementById("tarjetas");
       try {
         const r = await fetch("/api/modelos");

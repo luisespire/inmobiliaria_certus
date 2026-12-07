@@ -4,7 +4,8 @@ Modelos:
   1. ridge_precio_m2       Ridge        -> precio por m2 del distrito, con tendencia propia por distrito
   2. boosting_precio       Boosting     -> precio de cierre del inmueble
   3. logistica_incumplio   Regresion logistica -> probabilidad de incumplir
-  4. kmeans_segmentos      K-Means      -> segmentos de clientes (sin objetivo)
+  4. kmeans_segmentos      K-Means      -> diagnostico: ¿hay grupos naturales? (no lo usa el cotizador)
+  5. segmentos_riesgo      Regla        -> segmento A/B/C del cotizador, con incumplimiento real
 
 Uso (desde la carpeta modelos/):  python entrenar.py
 """
@@ -35,7 +36,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from modelos_comunes import (DISTRITOS, agregar_derivadas, agregar_estacionalidad,
-                             agregar_tendencia_distrito, limpiar_cotizaciones)
+                             agregar_tendencia_distrito, asignar_segmento_riesgo,
+                             limpiar_cotizaciones)
 
 SEMILLA = 42
 AQUI = Path(__file__).resolve().parent
@@ -399,7 +401,7 @@ def entrenar_kmeans(cotizaciones):
 
     metadata = {
         "id": "kmeans_segmentos", "nombre": "K-Means", "familia": "Clustering (sin objetivo)",
-        "tarea": "Segmentacion de clientes por perfil financiero",
+        "tarea": "Diagnostico: ¿hay grupos naturales en el perfil financiero? (no se usa en el cotizador)",
         "objetivo": "ninguno (no supervisado)", "tabla": "cotizaciones.csv",
         "variables": columnas,
         "split": "aleatorio 70/30 (semilla 42)",
@@ -423,13 +425,62 @@ def entrenar_kmeans(cotizaciones):
                 "varianza_pct": [round(float(v) * 100, 1) for v in pca.explained_variance_ratio_],
             },
         },
-        "nota": "No hay error de prueba estandar en clustering: se reporta silhouette e inercia. "
-                "Un silhouette bajo (menos de 0,25) indica que los grupos se tocan: los segmentos "
-                "son cortes orientativos, no grupos naturales.",
+        "nota": "Diagnostico, no es el segmento del cotizador. Silhouette bajo (menos de 0,25) indica "
+                "que los clientes no forman grupos naturales: cualquier particion es un corte. Por eso "
+                "el segmento del cotizador es una regla de negocio (segmentos_riesgo.json).",
         "tiempo_entrenamiento_s": round(time.time() - inicio, 2),
     }
     guardar("kmeans_segmentos", modelo, metadata)
     return metadata
+
+
+# ---------- 5. Segmentos de riesgo por regla de negocio ----------
+
+NOMBRES_SEGMENTO = {"A": "Riesgo bajo", "B": "Riesgo medio", "C": "Riesgo alto"}
+REGLAS_SEGMENTO = {
+    "A": "Cuota de hasta 25 % del ingreso y sin atrasos",
+    "B": "Cuota de mas de 25 % hasta 35 %, o un atraso",
+    "C": "Cuota de mas de 35 %, o dos o mas atrasos",
+}
+
+
+def entrenar_segmentos_riesgo(cotizaciones):
+    """No es un modelo que aprende: es la regla que usa el cotizador, con sus cifras reales.
+
+    La regla depende de carga y atrasos, que son las variables que mas pesan en el
+    incumplimiento; por eso los segmentos ordenan el riesgo. Se reporta cuanto
+    incumplen de verdad para comprobarlo.
+    """
+    datos = cotizaciones.assign(segmento=asignar_segmento_riesgo(cotizaciones))
+    total = len(datos)
+    segmentos = []
+    for s in ["A", "B", "C"]:
+        g = datos[datos.segmento == s]
+        segmentos.append({
+            "segmento": s, "nombre": NOMBRES_SEGMENTO[s], "regla": REGLAS_SEGMENTO[s],
+            "n_clientes": int(len(g)),
+            "porcentaje_clientes": round(len(g) / total * 100, 1),
+            "incumplimiento_pct": round(float(g["incumplio"].mean()) * 100, 1),
+            "carga_media_pct": round(float(g["carga"].mean()) * 100, 1),
+            "ingreso_mediano": round(float(g["ingreso_mensual"].median()), 0),
+        })
+    resultado = {
+        "id": "segmentos_riesgo",
+        "tarea": "Segmento de riesgo del cliente por regla de negocio (A, B, C)",
+        "tipo": "regla de negocio (no aprendida por algoritmo)",
+        "variables": ["carga", "atrasos_2_anios"],
+        "reglas": {"C": "carga > 35 % o atrasos >= 2", "B": "carga > 25 % o atrasos == 1",
+                   "A": "resto de casos"},
+        "sin_datos": int(datos["segmento"].eq("Sin datos").sum()),
+        "segmentos": segmentos,
+        "nota": "Los segmentos no salen de un algoritmo: la regla se fija con los limites del "
+                "negocio (25 % y 35 % de cuota sobre ingreso, y los atrasos). Se comprueba que el "
+                "incumplimiento real sube de A a C.",
+        "fecha_entrenamiento": datetime.now().isoformat(timespec="seconds"),
+    }
+    with open(SALIDA / "metadata" / "segmentos_riesgo.json", "w", encoding="utf-8") as f:
+        json.dump(resultado, f, ensure_ascii=False, indent=2)
+    return resultado
 
 
 # ---------- flujo principal ----------
@@ -449,6 +500,9 @@ def main():
         entrenar_logistica(cotizaciones),
         entrenar_kmeans(cotizaciones),
     ]
+    segmentos = entrenar_segmentos_riesgo(cotizaciones)
+    for s in segmentos["segmentos"]:
+        print(f"  segmento {s['segmento']}: {s['n_clientes']} clientes, incumplimiento {s['incumplimiento_pct']} %")
 
     resumen = {r["id"]: {"nombre": r["nombre"], "tarea": r["tarea"],
                          "prueba": r["metricas"].get("prueba", {})} for r in resultados}

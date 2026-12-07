@@ -3,6 +3,7 @@
 Asi el entrenamiento y la aplicacion limpian y calculan las columnas exactamente igual.
 """
 import numpy as np
+import pandas as pd
 
 DISTRITOS = ["Miraflores", "San Isidro", "Barranco", "Surco",
              "La Molina", "Jesus Maria", "San Miguel", "Callao"]
@@ -34,6 +35,26 @@ def agregar_estacionalidad(df):
     df["sen_mes"] = np.sin(2 * np.pi * mes / 12)
     df["cos_mes"] = np.cos(2 * np.pi * mes / 12)
     return df
+
+
+CARGA_MEDIA = 0.25      # cuota de hasta 25 % del ingreso: riesgo bajo (si no hay atrasos)
+CARGA_ALTA = 0.35       # cuota mayor a 35 % del ingreso: limite recomendado del cotizador
+ATRASOS_ALTOS = 2       # dos o mas atrasos en los ultimos 2 anios
+
+
+def asignar_segmento_riesgo(df):
+    """Segmento de riesgo por regla de negocio (no por algoritmo).
+
+    C (riesgo alto):  carga mayor a 35 % o dos o mas atrasos.
+    B (riesgo medio): carga de 25 % a 35 %, o un atraso.
+    A (riesgo bajo):  carga hasta 25 % y sin atrasos.
+    Si falta el ingreso (no hay carga), queda como 'Sin datos'.
+    """
+    carga, atrasos = df["carga"], df["atrasos_2_anios"]
+    alto = (carga > CARGA_ALTA) | (atrasos >= ATRASOS_ALTOS)
+    medio = (carga > CARGA_MEDIA) | (atrasos == 1)
+    segmento = np.select([carga.isna(), alto, medio], ["Sin datos", "C", "B"], default="A")
+    return pd.Series(segmento, index=df.index)
 
 
 def agregar_tendencia_distrito(df):

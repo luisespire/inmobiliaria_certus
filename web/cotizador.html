@@ -396,12 +396,13 @@
             <div class="nota">Es una estimación con el modelo de tendencia, no una garantía.</div>
           </div>
           <div class="seccion">
-            <div class="etiqueta">Perfil del cliente (segmento ${r.segmento.numero})</div>
+            <div class="etiqueta">Segmento de riesgo ${r.segmento.numero}: ${seg.nombre}</div>
             <div class="filas" style="margin-top:8px">
-              <div><b>Ingreso medio del segmento</b>${soles(seg.ingreso_mensual)}</div>
-              <div><b>Clientes en el segmento</b>${seg.n_clientes.toLocaleString("es-PE")}</div>
+              <div><b>Regla</b>${seg.regla}</div>
+              <div><b>Incumplimiento real en este segmento</b>${pct(seg.incumplimiento_pct / 100)}</div>
+              <div><b>Clientes del segmento (histórico)</b>${seg.n_clientes.toLocaleString("es-PE")} (${seg.porcentaje_clientes.toLocaleString("es-PE")} %)</div>
             </div>
-            <div class="nota">El segmento describe al cliente frente a otros; no decide el crédito.</div>
+            <div class="nota">El segmento resume el riesgo con una regla de negocio; la decisión la toma la probabilidad de incumplir.</div>
           </div>
         </div>`;
       resultado.scrollIntoView({ behavior: "smooth" });

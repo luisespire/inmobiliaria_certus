@@ -1,0 +1,49 @@
+{
+  "id": "segmentos_riesgo",
+  "tarea": "Segmento de riesgo del cliente por regla de negocio (A, B, C)",
+  "tipo": "regla de negocio (no aprendida por algoritmo)",
+  "variables": [
+    "carga",
+    "atrasos_2_anios"
+  ],
+  "reglas": {
+    "C": "carga > 35 % o atrasos >= 2",
+    "B": "carga > 25 % o atrasos == 1",
+    "A": "resto de casos"
+  },
+  "sin_datos": 400,
+  "segmentos": [
+    {
+      "segmento": "A",
+      "nombre": "Riesgo bajo",
+      "regla": "Cuota de hasta 25 % del ingreso y sin atrasos",
+      "n_clientes": 3247,
+      "porcentaje_clientes": 16.2,
+      "incumplimiento_pct": 6.5,
+      "carga_media_pct": 20.5,
+      "ingreso_mediano": 21101.0
+    },
+    {
+      "segmento": "B",
+      "nombre": "Riesgo medio",
+      "regla": "Cuota de mas de 25 % hasta 35 %, o un atraso",
+      "n_clientes": 7701,
+      "porcentaje_clientes": 38.5,
+      "incumplimiento_pct": 12.0,
+      "carga_media_pct": 28.5,
+      "ingreso_mediano": 15256.0
+    },
+    {
+      "segmento": "C",
+      "nombre": "Riesgo alto",
+      "regla": "Cuota de mas de 35 %, o dos o mas atrasos",
+      "n_clientes": 8652,
+      "porcentaje_clientes": 43.3,
+      "incumplimiento_pct": 27.5,
+      "carga_media_pct": 43.6,
+      "ingreso_mediano": 10069.0
+    }
+  ],
+  "nota": "Los segmentos no salen de un algoritmo: la regla se fija con los limites del negocio (25 % y 35 % de cuota sobre ingreso, y los atrasos). Se comprueba que el incumplimiento real sube de A a C.",
+  "fecha_entrenamiento": "2026-12-07T02:33:56"
+}

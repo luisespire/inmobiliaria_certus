@@ -2,7 +2,7 @@
   "id": "kmeans_segmentos",
   "nombre": "K-Means",
   "familia": "Clustering (sin objetivo)",
-  "tarea": "Segmentacion de clientes por perfil financiero",
+  "tarea": "Diagnostico: ¿hay grupos naturales en el perfil financiero? (no se usa en el cotizador)",
   "objetivo": "ninguno (no supervisado)",
   "tabla": "cotizaciones.csv",
   "variables": [
@@ -4648,10 +4648,10 @@
       ]
     }
   },
-  "nota": "No hay error de prueba estandar en clustering: se reporta silhouette e inercia. Un silhouette bajo (menos de 0,25) indica que los grupos se tocan: los segmentos son cortes orientativos, no grupos naturales.",
-  "tiempo_entrenamiento_s": 2.31,
+  "nota": "Diagnostico, no es el segmento del cotizador. Silhouette bajo (menos de 0,25) indica que los clientes no forman grupos naturales: cualquier particion es un corte. Por eso el segmento del cotizador es una regla de negocio (segmentos_riesgo.json).",
+  "tiempo_entrenamiento_s": 2.63,
   "archivo": "modelos/kmeans_segmentos.joblib",
-  "fecha_entrenamiento": "2026-12-07T02:03:42",
+  "fecha_entrenamiento": "2026-12-07T02:33:56",
   "versiones": {
     "python": "3.12.10",
     "scikit-learn": "1.7.2",

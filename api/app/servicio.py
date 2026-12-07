@@ -11,7 +11,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent.parent                       # carpeta inmobiliaria-cotizador/
 CARPETA_MODELOS = RAIZ / "modelos" / "salida"
 sys.path.insert(0, str(RAIZ / "modelos"))
-from modelos_comunes import agregar_derivadas, agregar_tendencia_distrito  # noqa: E402
+from modelos_comunes import agregar_derivadas, agregar_tendencia_distrito, asignar_segmento_riesgo  # noqa: E402
 
 # Supuestos del negocio ficticio
 TASA_ANUAL = 0.10
@@ -24,6 +24,7 @@ MES_ACTUAL = 35                  # ultimo mes de datos: diciembre 2026
 IDS = ["ridge_precio_m2", "boosting_precio", "logistica_incumplio", "kmeans_segmentos"]
 MODELOS = {}
 METADATA = {}
+SEGMENTOS = {}   # segmento de riesgo por regla de negocio (A, B, C) y sus cifras reales
 
 
 def cargar():
@@ -31,6 +32,9 @@ def cargar():
         MODELOS[id_modelo] = joblib.load(CARPETA_MODELOS / "modelos" / f"{id_modelo}.joblib")
         ruta = CARPETA_MODELOS / "metadata" / f"{id_modelo}.json"
         METADATA[id_modelo] = json.loads(ruta.read_text(encoding="utf-8"))
+    ruta = CARPETA_MODELOS / "metadata" / "segmentos_riesgo.json"
+    SEGMENTOS.update(json.loads(ruta.read_text(encoding="utf-8")))
+    METADATA["segmentos_riesgo"] = SEGMENTOS      # solo para /api/modelos/segmentos_riesgo
 
 
 def modelos_resumen():
@@ -120,12 +124,9 @@ def cotizar(datos):
     v3 = precio * precio_m2(d, MES_ACTUAL + 3) / base
     v6 = precio * precio_m2(d, MES_ACTUAL + 6) / base
 
-    # Segmento del cliente (K-Means)
-    cliente_seg = cliente[["ingreso_mensual", "ratio_deuda", "antiguedad_laboral",
-                           "atrasos_2_anios", "carga"]]
-    segmento = int(MODELOS["kmeans_segmentos"].predict(cliente_seg)[0])
-    perfil = next(p for p in METADATA["kmeans_segmentos"]["perfil_segmentos"]
-                  if p["segmento"] == segmento)
+    # Segmento del cliente: regla de negocio (A, B o C), no un algoritmo
+    segmento = str(asignar_segmento_riesgo(cliente).iloc[0])
+    perfil = next(p for p in SEGMENTOS["segmentos"] if p["segmento"] == segmento)
 
     carga = float(cliente["carga"].iloc[0])
     return {
@@ -144,7 +145,7 @@ def cotizar(datos):
             "variacion_6_meses_pct": round((v6 / precio - 1) * 100, 2),
         },
         "comision_estimada": round(precio * COMISION, 0),
-        "segmento": {"numero": segmento, "perfil": perfil},
+        "segmento": {"numero": segmento, "perfil": perfil},  # perfil viene de SEGMENTOS
         "datos_hasta": "diciembre 2026",
     }
 

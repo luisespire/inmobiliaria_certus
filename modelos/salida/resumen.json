@@ -34,7 +34,7 @@
   },
   "kmeans_segmentos": {
     "nombre": "K-Means",
-    "tarea": "Segmentacion de clientes por perfil financiero",
+    "tarea": "Diagnostico: ¿hay grupos naturales en el perfil financiero? (no se usa en el cotizador)",
     "prueba": {
       "silhouette": 0.2163,
       "inercia_por_muestra": 2.2951
