@@ -100,6 +100,18 @@
       ],
     };
 
+    function exactitud(m) {
+      const p = m.metricas.prueba;
+      if (m.id === "ridge_precio_m2") return [num(100 - p.MAPE_pct, 1) + " %", "100 − error relativo, en prueba"];
+      if (m.id === "boosting_precio") return [num(m.graficos.errores.dentro_10_pct, 1) + " %", "predicciones dentro de ±10 % del precio, en prueba"];
+      return [num(p.exactitud * 100, 1) + " %", "aciertos en prueba"];
+    }
+
+    function lineaExactitud(m) {
+      const [valor, detalle] = exactitud(m);
+      return `Exactitud: <b>${valor}</b> <span style="font-size:13px;font-weight:400">(${detalle})</span>`;
+    }
+
     function errores(m) {
       const e = m.metricas.entrenamiento, p = m.metricas.prueba;
       if (m.id === "ridge_precio_m2") return [num(e.MAE, 1) + " S/ por m²", num(p.MAE, 1) + " S/ por m²", "Error medio (MAE)"];
@@ -117,6 +129,7 @@
       a.innerHTML = `
         <div class="etiqueta"></div>
         <h2></h2>
+        <div class="pct-error" style="font-size:20px;font-weight:700;margin:2px 0 8px"></div>
         <div style="margin-bottom:8px"><span class="insignia"></span></div>
         <div class="tarea"></div>
         <div class="par">
@@ -134,6 +147,7 @@
       insignia.textContent = textoVeredicto;
       insignia.classList.add(claseVeredicto);
       a.querySelector("h2").textContent = m.nombre;
+      a.querySelector(".pct-error").innerHTML = lineaExactitud(m);
       a.querySelector(".tarea").textContent = m.tarea;
       const valores = a.querySelectorAll(".valor-grande");
       valores[0].textContent = entrena;
